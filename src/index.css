@@ -32,7 +32,7 @@
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
   }
-
+}
 
 /* Safe area utility for notched mobile displays */
 .pt-safe {
