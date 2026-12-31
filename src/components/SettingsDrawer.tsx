@@ -54,13 +54,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         <div className="mt-6 space-y-5">
           {/* Scroll Speed */}
           <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[#d6d2c8]">音符下落速度</span>
-              <span className="font-mono tabular-nums text-[#f2c472]">
-                {settings.scrollSpeed.toFixed(2)}x
-              </span>
-            </div>
-            <div className="mt-3">
+            <div className="mt-1">
               <AospExpressiveSlider
                 {...sliderBridge}
                 label="音符下落速度"
@@ -82,13 +76,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
           {/* Volume */}
           <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[#d6d2c8]">音乐音量</span>
-              <span className="font-mono tabular-nums text-[#f2c472]">
-                {Math.round(settings.volume * 100)}%
-              </span>
-            </div>
-            <div className="mt-3">
+            <div className="mt-1">
               <AospExpressiveSlider
                 {...sliderBridge}
                 label="音乐音量"
