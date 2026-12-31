@@ -1,0 +1,33 @@
+{
+  "name": "MP3 自动节奏关卡",
+  "short_name": "节奏关卡",
+  "description": "导入本地 MP3 自动生成四轨节奏关卡，支持真实起音检测、BPM 估计、动态节拍跟踪与音画偏移校准。",
+  "start_url": "/mp3-rhythm-game/",
+  "display": "standalone",
+  "background_color": "#111317",
+  "theme_color": "#111317",
+  "lang": "zh-CN",
+  "scope": "/mp3-rhythm-game/",
+  "id": "/mp3-rhythm-game/",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/mp3-rhythm-game/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mp3-rhythm-game/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mp3-rhythm-game/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
