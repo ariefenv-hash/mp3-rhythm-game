@@ -1,0 +1,65 @@
+name: Build & Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Drop-in self check
+        run: node src/drop-in/verify.mjs
+      - name: Build
+        run: VITE_BASE_PATH=/mp3-rhythm-game/ npm run build
+      - name: Subpath adaptation (deployment copy only)
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          D = pathlib.Path('dist'); B = '/mp3-rhythm-game/'
+          # manifest: 绝对路径图标与 start_url / scope / id 落到子路径
+          m = D/'manifest.webmanifest'
+          j = json.loads(m.read_text())
+          for k in ('id', 'start_url', 'scope'):
+              if k in j: j[k] = B
+          if 'icons' in j:
+              for i in j['icons']:
+                  if i.get('src', '').startswith('/'):
+                      i['src'] = B + i['src'].lstrip('/')
+          m.write_text(json.dumps(j, ensure_ascii=False, indent=2))
+          # index.html 根绝对路径图标
+          h = D/'index.html'; s = h.read_text()
+          s = re.sub(r'(href|src)="/(apple-touch-icon\.png|icon\.svg|registerSW\.js)"', r'\1="./\2"', s)
+          h.write_text(s)
+          # bundle 内硬编码背景图根路径 -> 相对页面目录
+          for f in (D/'assets').glob('*.js'):
+              t = f.read_text()
+              if '/src/assets/images/' in t:
+                  f.write_text(t.replace('/src/assets/images/', './src/assets/images/'))
+          # .nojekyll 保住下划线目录
+          (D/'.nojekyll').write_text('')
+          PY
+      - name: Deploy to gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages || true
+          git worktree add -B gh-pages _site origin/gh-pages 2>/dev/null || git worktree add -B gh-pages _site
+          cd _site
+          git rm -rf --quiet . || true
+          cp -r ../dist/. .
+          git add -A
+          git commit -m "Deploy mp3-rhythm-game Pages" || echo "no changes"
+          git push -f origin gh-pages
