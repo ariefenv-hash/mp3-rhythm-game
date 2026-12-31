@@ -33,7 +33,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       aria-modal="true"
       aria-labelledby="settings-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#181b22] p-6 text-[#f3f0e8] shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
         <div className="flex items-center justify-between gap-4">
           <h2 id="settings-title" className="font-display text-lg font-semibold tracking-tight">
             演奏设置
@@ -44,7 +44,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               setConfirmClear(false);
               onClose();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#9e9a90] transition-colors hover:bg-white/8 hover:text-[#f3f0e8]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
             aria-label="关闭设置"
           >
             <X className="h-4 w-4" />
@@ -92,7 +92,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
 
           {/* Audio/Visual Offset shortcut */}
-          <div className="flex items-center justify-between rounded-xl border border-white/8 bg-[#12151a] px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl border border-hairline bg-[#12151a] px-4 py-3">
             <div>
               <div className="text-xs font-medium text-[#f3f0e8]">音画偏移校准</div>
               <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#9e9a90]">
@@ -105,14 +105,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 onClose();
                 onOpenCalibration();
               }}
-              className="rounded-md border border-white/12 bg-[#1e222b] px-3 py-1.5 text-xs font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849]/50 hover:text-[#f2c472]"
+              className="rounded-md border border-hairline bg-[#1e222b] px-3 py-1.5 text-xs font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
             >
               打开校准
             </button>
           </div>
 
           {/* Toggle switches */}
-          <div className="space-y-3 border-t border-white/8 pt-4">
+          <div className="space-y-3 border-t border-hairline pt-4">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="text-xs font-medium text-[#f3f0e8]">轻击反馈音效</div>
@@ -145,7 +145,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
 
           {/* Clear local records */}
-          <div className="border-t border-white/8 pt-4">
+          <div className="border-t border-hairline pt-4">
             {!confirmClear ? (
               <button
                 type="button"

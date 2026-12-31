@@ -390,13 +390,13 @@ export default function App() {
             isGameActiveView ? 'opacity-22' : 'opacity-30'
           }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#111317]/80 via-[#111317]/86 to-[#111317]" />
+        <div className="absolute inset-0 bg-[#111317]/88" />
       </div>
 
       {/* Drag & drop overlay */}
       {isDragging && phase === 'lobby' && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#111317]/82 p-6 backdrop-blur-sm">
-          <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed border-[#e8a849] bg-[#181b22] px-8 py-12 text-center shadow-2xl">
+          <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed border-[#e8a849] bg-[#181b22] px-8 py-12 text-center">
             <Upload className="h-9 w-9 text-[#e8a849]" />
             <p className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
               松开即可导入本地音频
@@ -412,7 +412,7 @@ export default function App() {
       {phase === 'lobby' && (
         <div className="relative z-10 flex min-h-dvh flex-col">
           {/* Clean 3-zone Top Bar */}
-          <header className="pt-safe border-b border-white/8 bg-[#111317]/75 backdrop-blur-md">
+          <header className="pt-safe border-b border-hairline bg-[#111317]/75 backdrop-blur-md">
             <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
               {/* Zone 1: Wordmark */}
               <span className="font-display text-[15px] font-semibold tracking-tight text-[#f3f0e8] whitespace-nowrap shrink-0 sm:text-lg">
@@ -425,7 +425,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openFilePicker}
-                  className="transition-colors hover:text-[#f2c472] whitespace-nowrap shrink-0"
+                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   <span className="sm:hidden">导入</span>
                   <span className="hidden sm:inline">导入音频</span>
@@ -433,7 +433,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowCalibration(true)}
-                  className="transition-colors hover:text-[#f2c472] whitespace-nowrap shrink-0"
+                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   <span className="sm:hidden">校准</span>
                   <span className="hidden sm:inline">音画校准</span>
@@ -441,7 +441,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="transition-colors hover:text-[#f2c472] whitespace-nowrap shrink-0"
+                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   设置
                 </button>
@@ -459,7 +459,7 @@ export default function App() {
                     type="button"
                     onClick={startPlay}
                     disabled={!track || isInitializingBuiltIn}
-                    className="px-4 py-2 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#f2c472] disabled:opacity-40 whitespace-nowrap"
+                    className="px-4 py-2 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:opacity-40 whitespace-nowrap"
                   >
                     开始演奏
                   </button>
@@ -485,11 +485,11 @@ export default function App() {
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_420px] lg:items-stretch xl:grid-cols-[minmax(0,1.18fr)_460px] xl:gap-8">
               {/* Left Column: Track Deck & Controls */}
-              <section className="flex flex-col justify-between rounded-2xl border border-white/9 bg-[#181b22]/88 p-5 backdrop-blur-sm sm:p-7">
+              <section className="flex flex-col justify-between rounded-2xl border border-hairline bg-[#181b22] p-5 backdrop-blur-sm sm:p-7">
                 <div>
                   {/* Hero Track Header */}
                   <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                    <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-white/8 bg-[#12151a] sm:h-28 sm:w-36">
+                    <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-hairline bg-[#12151a] sm:h-28 sm:w-36">
                       {track?.coverUrl ? (
                         <img
                           src={track.coverUrl}
@@ -498,7 +498,7 @@ export default function App() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#232833] via-[#171a22] to-[#2c251c] text-[#e8a849]">
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-[#20242d] text-[#e8a849]">
                           <AudioWaveform className="h-8 w-8" />
                         </div>
                       )}
@@ -535,7 +535,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={switchToBuiltIn}
-                          className="mt-2.5 text-xs font-medium text-[#e8a849] transition-colors hover:text-[#f2c472]"
+                          className="mt-2.5 text-xs font-medium text-[#e8a849] transition-colors hover:text-[#e8a849]"
                         >
                           切换回内置《晨光练习曲》
                         </button>
@@ -544,7 +544,7 @@ export default function App() {
                   </div>
 
                   {/* Waveform Energy Overview */}
-                  <div className="mt-6 rounded-xl border border-white/8 bg-[#12151a] px-4 py-3.5">
+                  <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] px-4 py-3.5">
                     <div className="mb-2 flex items-center justify-between text-[11px] text-[#9e9a90]">
                       <span>音频波形与动态包络</span>
                       <span className="font-mono tabular-nums">
@@ -580,7 +580,7 @@ export default function App() {
                             onClick={() => setDifficulty(d)}
                             className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-2 text-center transition-colors ${
                               active
-                                ? 'bg-[#252a35] text-[#f2c472] shadow-sm'
+                                ? 'bg-[#252a35] text-[#e8a849]'
                                 : 'text-[#9e9a90] hover:text-[#f3f0e8]'
                             }`}
                           >
@@ -600,11 +600,11 @@ export default function App() {
                   </div>
 
                   {/* Local Best Record Line */}
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4 text-xs">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs">
                     <span className="text-[#9e9a90]">当前难度本地最佳</span>
                     {bestRecord ? (
                       <div className="flex items-center gap-2 font-mono tabular-nums text-[#f3f0e8]">
-                        <span className="font-semibold text-[#f2c472]">{bestRecord.rank}</span>
+                        <span className="font-semibold text-[#e8a849]">{bestRecord.rank}</span>
                         <span aria-hidden="true" className="text-white/20">·</span>
                         <span>{bestRecord.score.toLocaleString()}</span>
                         <span aria-hidden="true" className="text-white/20">·</span>
@@ -636,7 +636,7 @@ export default function App() {
                       type="button"
                       onClick={startPlay}
                       disabled={!track || isInitializingBuiltIn}
-                      className="inline-flex h-full w-full items-center justify-center gap-2.5 px-6 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#f2c472] disabled:cursor-not-allowed disabled:opacity-45"
+                      className="inline-flex h-full w-full items-center justify-center gap-2.5 px-6 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       {isInitializingBuiltIn ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -650,14 +650,14 @@ export default function App() {
                     </AospRippleSurface>
 
                     <AospRippleSurface
-                      className="h-12 rounded-xl border border-white/14 bg-[#20242d] sm:shrink-0"
+                      className="h-12 rounded-xl border border-hairline bg-[#20242d] sm:shrink-0"
                       color={hexToRgbaWave(ACCENT_HEX, 0.22)}
                       maskRadius={12}
                     >
                     <button
                       type="button"
                       onClick={openFilePicker}
-                      className="inline-flex h-full items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849]/50 hover:text-[#f2c472]"
+                      className="inline-flex h-full items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                     >
                       <Upload className="h-4 w-4 text-[#e8a849]" />
                       <span>导入 MP3</span>
@@ -671,7 +671,7 @@ export default function App() {
                   </div>
 
                   {/* Unboxed clean usage guide */}
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/8 pt-4 text-[11px] leading-relaxed text-[#9e9a90]">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 text-[11px] leading-relaxed text-[#9e9a90]">
                     <span>
                       轨道键位：<strong className="font-mono text-[#d6d2c8]">{LANE_KEYS.join(' · ')}</strong>（手机直接触控四轨）
                     </span>
@@ -683,7 +683,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowCalibration(true)}
-                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#f2c472]"
+                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
                       >
                         <SlidersHorizontal className="h-3 w-3" />
                         <span>校准</span>
@@ -691,7 +691,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowSettings(true)}
-                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#f2c472]"
+                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
                       >
                         <Settings className="h-3 w-3" />
                         <span>速度 {settings.scrollSpeed.toFixed(1)}x</span>
@@ -702,8 +702,8 @@ export default function App() {
               </section>
 
               {/* Right Column: Live 4-Lane Preview Highway (Desktop) */}
-              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-2xl border border-white/9 bg-[#14171c]/90 lg:flex">
-                <div className="flex items-center justify-between border-b border-white/8 px-5 py-3.5 text-xs">
+              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-2xl border border-hairline bg-[#14171c]/90 lg:flex">
+                <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 text-xs">
                   <span className="font-medium text-[#d6d2c8]">谱面实时预览</span>
                   <span className="font-mono tabular-nums text-[#9e9a90]">
                     {track ? `${track.bpm} BPM · ${DIFFICULTY_META[difficulty].label}` : '准备中'}
@@ -734,13 +734,13 @@ export default function App() {
       {/* ==================== ANALYZING VIEW ==================== */}
       {phase === 'analyzing' && (
         <div className="relative z-20 flex min-h-dvh items-center justify-center px-6">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#181b22]/95 p-7 text-center shadow-2xl backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-7 text-center backdrop-blur-md">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#e8a849]" />
             <h2 className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
               正在本机解析音频
             </h2>
             <p className="mt-1.5 text-xs text-[#9e9a90]">{analysisProgress.stage}</p>
-            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
               <div
                 className="h-full rounded-full bg-[#e8a849] transition-all duration-150"
                 style={{width: `${Math.max(4, Math.min(100, analysisProgress.percent))}%`}}
@@ -757,7 +757,7 @@ export default function App() {
       {isGameActiveView && track && (
         <div className="relative z-10 flex h-dvh-safe flex-col overflow-hidden">
           {/* Compact top HUD (<= 56px tall, well within 15% mobile cap) */}
-          <header className="pt-safe shrink-0 border-b border-white/8 bg-[#111317]/90 backdrop-blur-md">
+          <header className="pt-safe shrink-0 border-b border-hairline bg-[#111317]/90 backdrop-blur-md">
             <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
               {/* Left: HP & Song */}
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -770,7 +770,7 @@ export default function App() {
                       {Math.round(hud.hp)}%
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/12">
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
                     <div
                       className={`h-full rounded-full transition-all duration-100 ${
                         hud.hp <= 30
@@ -806,7 +806,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={phase === 'paused' ? resumePlay : pausePlay}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/12 bg-[#1c2028] text-[#f3f0e8] transition-colors hover:border-[#e8a849]/50 hover:text-[#f2c472]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-[#1c2028] text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                   aria-label={phase === 'paused' ? '继续演奏' : '暂停演奏'}
                 >
                   {phase === 'paused' ? (
@@ -818,7 +818,7 @@ export default function App() {
               </div>
             </div>
             {/* Razor-thin progress bar */}
-            <div className="h-[2px] w-full bg-white/8">
+            <div className="h-[2px] w-full bg-[#252a35]">
               <div
                 className="h-full bg-[#e8a849] transition-[width] duration-75"
                 style={{width: `${Math.min(100, Math.max(0, hud.progress * 100))}%`}}
@@ -832,7 +832,7 @@ export default function App() {
             <div className="hidden w-52 flex-col justify-between px-6 py-10 text-right lg:flex">
               <div>
                 <div className="text-xs text-[#9e9a90]">连击倍率</div>
-                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[#f2c472]">
+                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[#e8a849]">
                   {hud.multiplier}x
                 </div>
                 <div className="mt-1 font-mono text-xs tabular-nums text-[#9e9a90]">
@@ -864,7 +864,7 @@ export default function App() {
               {phase === 'playing' && countdown > 0 && (
                 <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#111317]/40 backdrop-blur-[2px]">
                   <div className="text-center">
-                    <div className="font-display text-7xl font-bold leading-none text-[#f2c472]">
+                    <div className="font-display text-7xl font-bold leading-none text-[#e8a849]">
                       {countdown}
                     </div>
                     <p className="mt-2 text-xs text-[#d6d2c8]">准备恢复演奏</p>
@@ -904,7 +904,7 @@ export default function App() {
           {/* Pause Overlay Modal */}
           {phase === 'paused' && (
             <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/68 p-4 backdrop-blur-sm">
-              <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#181b22] p-6 text-center shadow-2xl">
+              <div className="w-full max-w-sm rounded-2xl border border-hairline bg-[#181b22] p-6 text-center">
                 <h2 className="font-display text-xl font-semibold text-[#f3f0e8]">已暂停</h2>
                 <p className="mt-1 truncate text-xs text-[#9e9a90]">
                   {track.title} · {DIFFICULTY_META[difficulty].label} · {formatDuration(hud.currentTime)} / {formatDuration(hud.duration)}
@@ -914,7 +914,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={resumePlay}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#e8a849] text-sm font-semibold text-[#111317] transition-colors hover:bg-[#f2c472]"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#e8a849] text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>继续演奏（Esc）</span>
@@ -922,7 +922,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={startPlay}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#20242d] text-sm font-medium text-[#f3f0e8] transition-colors hover:border-white/25"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-[#20242d] text-sm font-medium text-[#f3f0e8] transition-colors hover:border-hairline"
                   >
                     <RotateCcw className="h-4 w-4 text-[#9e9a90]" />
                     <span>重新演奏</span>
@@ -931,7 +931,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowCalibration(true)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849]/40 hover:text-[#f2c472]"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>音画校准</span>
@@ -939,7 +939,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowSettings(true)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849]/40 hover:text-[#f2c472]"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                     >
                       <Settings className="h-3.5 w-3.5" />
                       <span>设置</span>
@@ -948,7 +948,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={backToLobby}
-                    className="mt-1 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs text-[#9e9a90] transition-colors hover:bg-white/6 hover:text-[#f3f0e8]"
+                    className="mt-1 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
                   >
                     返回选曲 / 换歌
                   </button>

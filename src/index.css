@@ -3,8 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Outfit", "Noto Sans SC", system-ui, sans-serif;
-  --font-sans: "DM Sans", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  /* 三角色：display voice（可变衬线 Fraunces + 中文思源宋体）
+     / text workhorse（思源黑体）/ data mono（JetBrains Mono） */
+  --font-display: "Fraunces", "Noto Serif SC", Georgia, serif;
+  --font-sans: "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-stage: #111317;
@@ -13,7 +15,7 @@
   --color-ivory: #f3f0e8;
   --color-ivory-muted: #9e9a90;
   --color-amber-accent: #e8a849;
-  --color-amber-bright: #f2c472;
+  --color-hairline: #2b303a;
   --color-teal-accent: #5da9b4;
   --color-danger: #d96b6b;
 }
@@ -26,46 +28,11 @@
     background-color: #111317;
     color: #f3f0e8;
     font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
   }
 
-  /* Custom refined dark range slider */
-  input[type="range"].studio-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    height: 4px;
-    border-radius: 9999px;
-    background: rgba(243, 240, 232, 0.14);
-    outline: none;
-  }
-
-  input[type="range"].studio-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    background: #e8a849;
-    border: 2px solid #111317;
-    cursor: pointer;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.12);
-  }
-
-  input[type="range"].studio-slider::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    background: #e8a849;
-    border: 2px solid #111317;
-    cursor: pointer;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  }
-}
 
 /* Safe area utility for notched mobile displays */
 .pt-safe {
@@ -87,3 +54,7 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 显示体：Fraunces 可变光学尺寸交由浏览器按字号自动；等宽数字统一 tabular */
+.font-display { font-optical-sizing: auto; }
+.font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }

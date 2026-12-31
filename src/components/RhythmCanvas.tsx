@@ -55,11 +55,11 @@ interface FloatingFeedback {
   createdAt: number;
 }
 
-const LANE_COLORS: readonly {main: string; bright: string; glow: string; rgb: string}[] = [
-  {main: '#e8a849', bright: '#f5ce80', glow: 'rgba(232,168,73,0.34)', rgb: '232,168,73'},
-  {main: '#5da9b4', bright: '#91cfd8', glow: 'rgba(93,169,180,0.34)', rgb: '93,169,180'},
-  {main: '#5da9b4', bright: '#91cfd8', glow: 'rgba(93,169,180,0.34)', rgb: '93,169,180'},
-  {main: '#e8a849', bright: '#f5ce80', glow: 'rgba(232,168,73,0.34)', rgb: '232,168,73'},
+const LANE_COLORS: readonly {main: string; bright: string; rgb: string}[] = [
+  {main: '#e8a849', bright: '#f5ce80', rgb: '232,168,73'},
+  {main: '#5da9b4', bright: '#91cfd8', rgb: '93,169,180'},
+  {main: '#5da9b4', bright: '#91cfd8', rgb: '93,169,180'},
+  {main: '#e8a849', bright: '#f5ce80', rgb: '232,168,73'},
 ];
 
 const JUDGMENT_LABEL: Record<JudgmentType, {text: string; color: string}> = {
@@ -727,25 +727,16 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
       // ============================================================
       ctx2d.clearRect(0, 0, viewW, viewH);
 
-      // Subtle highway deck backing with outer hairline walls
-      const deckGrad = ctx2d.createLinearGradient(0, 0, 0, viewH);
-      deckGrad.addColorStop(0, 'rgba(17, 19, 23, 0.35)');
-      deckGrad.addColorStop(0.22, 'rgba(17, 19, 23, 0.82)');
-      deckGrad.addColorStop(0.85, 'rgba(20, 23, 29, 0.94)');
-      deckGrad.addColorStop(1, 'rgba(17, 19, 23, 0.97)');
-      ctx2d.fillStyle = deckGrad;
+      // 扁平态 highway 底：纯色，无纵向渐变
+      ctx2d.fillStyle = 'rgba(18, 21, 27, 0.94)';
       ctx2d.fillRect(highwayX, 0, highwayW, viewH);
 
       // Active lane glow columns
       for (let l = 0; l < 4; l++) {
         const lx = highwayX + l * laneW;
         if (laneFlash[l] > 0.01) {
-          const glow = ctx2d.createLinearGradient(0, judgeY - viewH * 0.42, 0, judgeY + 34);
           const rgb = LANE_COLORS[l].rgb;
-          glow.addColorStop(0, `rgba(${rgb}, 0)`);
-          glow.addColorStop(0.75, `rgba(${rgb}, ${laneFlash[l] * 0.14})`);
-          glow.addColorStop(1, `rgba(${rgb}, ${laneFlash[l] * 0.24})`);
-          ctx2d.fillStyle = glow;
+          ctx2d.fillStyle = `rgba(${rgb}, ${laneFlash[l] * 0.16})`;
           ctx2d.fillRect(lx + 1, judgeY - viewH * 0.42, laneW - 2, viewH * 0.42 + 34);
         }
       }
@@ -802,12 +793,8 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         }
       }
 
-      // Judgment line (warm amber brass bar)
-      const lineGrad = ctx2d.createLinearGradient(highwayX, 0, highwayX + highwayW, 0);
-      lineGrad.addColorStop(0, 'rgba(232, 168, 73, 0.35)');
-      lineGrad.addColorStop(0.5, 'rgba(245, 206, 128, 0.95)');
-      lineGrad.addColorStop(1, 'rgba(232, 168, 73, 0.35)');
-      ctx2d.fillStyle = lineGrad;
+      // Judgment line：扁平主色，无提亮高光
+      ctx2d.fillStyle = '#e8a849';
       ctx2d.fillRect(highwayX, judgeY - 1.5, highwayW, 3);
 
       // Subtle receptor slots below judgment line
@@ -991,12 +978,11 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         }
       }
 
-      // Soft top vignette so approaching notes emerge smoothly
-      const topFade = ctx2d.createLinearGradient(0, 0, 0, 68);
-      topFade.addColorStop(0, 'rgba(17, 19, 23, 0.95)');
-      topFade.addColorStop(1, 'rgba(17, 19, 23, 0)');
-      ctx2d.fillStyle = topFade;
-      ctx2d.fillRect(highwayX, 0, highwayW, 68);
+      // 音符进场淡入：两段扁平纯色带，无渐变
+      ctx2d.fillStyle = 'rgba(17, 19, 23, 0.95)';
+      ctx2d.fillRect(highwayX, 0, highwayW, 26);
+      ctx2d.fillStyle = 'rgba(17, 19, 23, 0.55)';
+      ctx2d.fillRect(highwayX, 26, highwayW, 24);
 
       rafId = window.requestAnimationFrame(render);
     };

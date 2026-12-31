@@ -50,9 +50,9 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
   return (
     <div className="flex min-h-full w-full items-center justify-center px-4 py-8 md:py-12">
-      <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#181b22]/96 p-6 shadow-2xl backdrop-blur-md md:p-8">
+      <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-[#181b22] p-6 backdrop-blur-md md:p-8">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 pb-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#9e9a90]">
               <span>{result.cleared ? '演奏完成' : `演奏失败 · 进度 ${progressPct}%`}</span>
@@ -65,7 +65,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               {result.trackTitle}
             </h2>
             {result.isNewBest && (
-              <p className="mt-1.5 text-xs font-medium text-[#f2c472]">
+              <p className="mt-1.5 text-xs font-medium text-[#e8a849]">
                 已刷新此曲目与难度的本地最佳成绩
                 {result.previousBestScore !== null && (
                   <span className="ml-2 font-mono tabular-nums text-[#9e9a90]">
@@ -107,7 +107,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
           <div>
             <div className="text-xs text-[#9e9a90]">中位绝对误差</div>
-            <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#f2c472]">
+            <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#e8a849]">
               {result.medianAbsErrorMs !== null ? `${result.medianAbsErrorMs.toFixed(1)}` : '—'}
               {result.medianAbsErrorMs !== null && (
                 <span className="ml-1 text-xs font-normal text-[#9e9a90]">ms</span>
@@ -128,7 +128,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         </div>
 
         {/* Judgment counts */}
-        <div className="mt-6 grid grid-cols-4 gap-3 border-t border-white/8 pt-5 text-center">
+        <div className="mt-6 grid grid-cols-4 gap-3 border-t border-hairline pt-5 text-center">
           <div>
             <div className="text-xs text-[#f5ce80]">完美</div>
             <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#f3f0e8]">
@@ -157,7 +157,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
         {/* Timing distribution histogram */}
         {result.timingErrorsMs.length >= 3 && (
-          <div className="mt-6 rounded-xl border border-white/8 bg-[#12151a] p-4">
+          <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] p-4">
             <div className="flex items-center justify-between text-xs text-[#9e9a90]">
               <span>击打落点分布</span>
               <span className="font-mono tabular-nums">偏快 ← 0 ms → 偏慢</span>
@@ -175,7 +175,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                     <div
                       className={`w-full rounded-t-sm transition-all ${
                         count === 0
-                          ? 'bg-white/6'
+                          ? 'bg-[#252a35]'
                           : isCenter
                           ? 'bg-[#e8a849]'
                           : 'bg-[#5da9b4]/75'
@@ -195,17 +195,17 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
 
             {suggestedNextOffset !== null && suggestedNextOffset !== currentOffsetMs && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
                 <span className="text-xs text-[#c9c4b9]">
                   检测到整体{result.medianSignedErrorMs! > 0 ? '偏慢' : '偏快'}约{' '}
-                  <span className="font-mono tabular-nums text-[#f2c472]">
+                  <span className="font-mono tabular-nums text-[#e8a849]">
                     {Math.abs(Math.round(result.medianSignedErrorMs!))} ms
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => onApplySuggestedOffset(suggestedNextOffset)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e8a849]/40 bg-[#e8a849]/12 px-2.5 py-1 text-xs font-medium text-[#f2c472] transition-colors hover:bg-[#e8a849]/22"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e8a849] bg-[#252a35] px-2.5 py-1 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a]"
                 >
                   <SlidersHorizontal className="h-3 w-3" />
                   <span>
@@ -222,7 +222,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#e8a849] px-5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#f2c472]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#e8a849] px-5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>重新演奏（Space）</span>
@@ -230,7 +230,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <button
             type="button"
             onClick={onBackToLobby}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#20242d] px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-white/25 hover:bg-[#282d38]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-hairline bg-[#20242d] px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-hairline hover:bg-[#282d38]"
           >
             <Music className="h-4 w-4 text-[#9e9a90]" />
             <span>返回选曲 / 换歌</span>

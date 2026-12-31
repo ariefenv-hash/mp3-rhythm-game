@@ -54,3 +54,43 @@ node src/drop-in/verify.mjs   # 随包自检（零依赖）
 `VITE_BASE_PATH=/mp3-rhythm-game/` 构建 → 子路径适配（manifest / 图标 / 背景图引用）→
 同步 `dist/` 到 `gh-pages`。Pages 为 legacy 模式、`gh-pages /root`、强制 HTTPS。
 本侧直访 `*.github.io` 受出口策略限制，线上状态以 Pages API `built` + 产物回读为准。
+
+## 字体搭配（先网络调研，再选型落地）
+
+调研口径：一个 **display voice** + 一个 **text workhorse** + 可选一个仅用于数据的等宽体，
+最多三档角色；可变字体用一个文件覆盖多字重，`opsz` 光学尺寸交给浏览器自动 [citation:27][citation:29]；
+游戏 UI 用有性格的展示体做标题与大数字、清晰无衬线做设置与说明，
+分数/计时/BPM 交给等宽体与 `tabular-nums` [citation:21][citation:28]；中文宋体配衬线西文、中文黑体配无衬线西文 [citation:24][citation:26]；
+高对比游戏区应避免渐变与柔和发光 [citation:28][citation:23]。
+
+| 角色 | 字体 | 承担 |
+|---|---|---|
+| display | **Fraunces**（可变 `opsz 9..144` / `wght 400..900`，软衬线带 wonk 气质）+ **Noto Serif SC** 承接中文 | 曲名、标题、成绩大字 |
+| text | **Noto Sans SC** | UI、正文、设置、说明 |
+| mono | **JetBrains Mono** | BPM、ms、计时、成绩（`tabular-nums`） |
+
+Fraunces 属「warm / crafted / artisanal」的软衬线可变展示体，
+`opsz` 轴让大字号自动收紧笔画细节，正是「优雅又有表现力」而不吵的那一类 [citation:29]；
+搭配表里的 `Fraunces + 中性无衬线` 也是 2026 常用组合之一 [citation:30]。
+中文侧用思源宋体承接衬线标题、思源黑体承接正文，符合「中文宋体配衬线西文」的混排口径 [citation:26][citation:31]。
+
+实现：`index.html` 一条 Google Fonts CSS2 链接（四族、非阻塞 `media="print" onload`）、
+`src/index.css` 的 `@theme` 三变量 + `font-optical-sizing: auto`；
+PWA 的 runtimeCaching 已覆盖 `fonts.googleapis.com` / `fonts.gstatic.com`。
+
+## 扁平化：去掉多余渐变色与伪高光色
+
+- **CSS 渐变 2 处**：背景压暗层、封面占位 → 纯色
+- **画布渐变 4 处**：highway 底、按键闪光柱、判定线、顶部渐隐 → 纯色／两段纯色带
+  （顶部带只保留音符进场的功能性淡入，不再用渐变）
+- **伪高光亮色**：`#f2c472`（比主色亮一档）34 处全部收敛为主色 `#e8a849`；
+  判定线「中间提亮、两端压暗」的伪高光渐变改扁平主色；未使用的 `glow` 字段删掉
+- **半透明白描边 37 处** → 扁平纯色 `--color-hairline: #2b303a`；
+  **半透明白底 12 处** → 纯色 tonal container；**装饰投影 9 处**退役；
+  退役 `studio-slider` 残留样式（含 `box-shadow` 伪高光与 hover 缩放）
+- 层级改由 `surface / surface-raised / hairline` 纯色分层承担，与「扁平态、无渐变干扰」一致，
+  也呼应游戏区「避免渐变、外发光和柔和阴影」的取向 [citation:23][citation:28] 
+
+**如实保留**：`#f5ce80` 是 `perfect` 判定文字与 1/4 轨音符的语义色（不是装饰高光，去掉会抹掉判定分级）；
+画布 `rgba(243,240,232,…)` 是 hairline 分隔线、节拍网格线与未播放波形的功能性层级；
+`backdrop-blur` 是氛围层；实验田 `src/drop-in/` 44 文件逐字节未动（内部状态层属 M3 真源语义）。
