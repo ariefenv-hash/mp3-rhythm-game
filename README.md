@@ -217,3 +217,10 @@ A/B 交替实测确认微交互对首屏与导入耗时的影响落在环境噪�
 ### 5. 验收
 
 `npm run lint`（tsc）、`node src/drop-in/verify.mjs`（随包自检）、`npm run build` 与真 Chrome + Playwright `node scripts/verify-browser.mjs`；证据 `docs/verify-r54.json`。验证脚本自行生成 5 段本机 WAV（不发网络请求），覆盖多文件/文件夹批量导入、曲库搜索排序切换删除、刷新恢复、洞察卡、安卓结构尺寸与三档视口零溢出。
+
+### 6. 落地证据（第 r54 轮）
+
+- `docs/verify-r54.json`：真 Chrome 153 + Playwright **34/34 全过**（部署副本口径，与 CI 子路径适配一致）。
+- `docs/shot-lobby-desktop.png`（曲库抽屉打开）、`docs/shot-lobby-mobile.png`、`docs/shot-settings.png`。
+- **被改动板块全量核查 · 滑块手柄**：设置抽屉与校准弹窗仍全部走实验田 `AospExpressiveSlider`，源码中 `type="range"` 出现 0 次；真浏览器 DOM 实测 `input[type=range]` = 0，两个竖柄为 **4px 宽 × 32px 高**（`compact` + `size="xs"` 真值：4dp 手柄 / 32dp 高 / 6dp 断隙 / 4dp stop indicator），非浏览器默认圆点。
+- `npm run verify`（tsc + drop-in 自检）、`npm run verify:browser`、`npm run build` 与 CI `Static audit (r54)` 7 项静态断言同轮全绿。
