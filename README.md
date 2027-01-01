@@ -261,6 +261,12 @@ A/B 交替实测确认微交互对首屏与导入耗时的影响落在环境噪�
 
 ### 4. 验收
 
-`tsc` 0 · drop-in 自检全绿 · 图标自检 **40/40** · 真 Chrome 153 + Playwright **45/45**（含上传图片取色、4 候选、五支色角色切换、候选重算、刷新持久化、恢复默认、图片主题下仍无原生 range、三档视口零溢出、零报错）· `cap sync` 无漂移。证据 `docs/verify-r55.json`、`docs/verify-icons.json`。
+`tsc` 0 · drop-in 自检全绿 · 图标自检 **41/41** · 真 Chrome 153 + Playwright **45/45**（含上传图片取色、4 候选、五支色角色切换、候选重算、刷新持久化、恢复默认、图片主题下仍无原生 range、三档视口零溢出、零报错）· `cap sync` 无漂移。证据 `docs/verify-r55.json`、`docs/verify-icons.json`。
 
 如实留口：M3 `error` 色角色未由 `buildM3Theme` 导出，图片主题下 danger 系列沿用既有常量；本沙盒无 Android SDK / JDK 21，Gradle 出包由 CI 侧执行，本地只验证到产物与接线。
+
+
+### 5. 落地确认
+
+`main 0f5b1b1` · **Build APK #53144086202 success**，artifact `mp3-rhythm-game-debug-apk`（7,794,039 B）可在 Actions 页下载；**Build & Deploy Pages 同轮 success**，Pages `built`，gh-pages 21 文件与本地子路径适配副本逐位一致（21/0/0）。三条 CI 红灯均已由后续成功覆盖：首次 `setup-android@v3` 出网失败 → 改用 runner 自带 SDK；二次 `colors.xml` 注释含 `--` 触发 `mergeDebugResources` 失败 → 修正并加静态门禁。
+
