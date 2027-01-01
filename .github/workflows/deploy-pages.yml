@@ -28,7 +28,7 @@ jobs:
           VITE_BASE_PATH=/mp3-rhythm-game/ npm run build > /tmp/build.log 2>&1
           rc=$?
           if [ "$rc" -ne 0 ]; then
-            tail -60 /tmp/build.log | while IFS= read -r line; do echo "::error::$line"; done
+            python3 -c "s=open('/tmp/build.log').read()[-5000:];print('::error::'+s.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
           fi
           exit $rc
       - name: Subpath adaptation (deployment copy only)
