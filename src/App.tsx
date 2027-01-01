@@ -535,7 +535,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={switchToBuiltIn}
-                          className="mt-2.5 text-xs font-medium text-[#e8a849] transition-colors hover:text-[#e8a849]"
+                          className="mt-1 py-2 text-xs font-medium text-[#e8a849] transition-colors hover:text-[#e8a849]"
                         >
                           切换回内置《晨光练习曲》
                         </button>

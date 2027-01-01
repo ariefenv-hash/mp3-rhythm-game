@@ -150,7 +150,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-2 text-xs text-[#9e9a90] transition-colors hover:text-[#d96b6b]"
+                className="inline-flex items-center gap-2 py-2 text-xs text-[#9e9a90] transition-colors hover:text-[#d96b6b]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>清空当前浏览器本地最佳成绩</span>
