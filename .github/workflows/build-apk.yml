@@ -30,10 +30,14 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Ensure Android SDK 35
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      # ubuntu-latest 自带 Android SDK（与 daily-maze-android 的出包链同口径）；
+      # AGP 会在缺失时自动补下 compileSdk 35 与对应 build-tools，不额外引第三方 action。
+      - name: Android SDK info
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
+          sdkmanager --list_installed 2>/dev/null | head -20 || true
 
       - name: Install
         run: npm ci --no-audit --no-fund
