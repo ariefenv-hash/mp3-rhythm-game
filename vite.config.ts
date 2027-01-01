@@ -50,6 +50,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,wav,woff,woff2}'],
+          // 内置曲目 PCM 约 3.15 MB，需放宽默认 2 MiB 的 precache 上限以保离线可用
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
