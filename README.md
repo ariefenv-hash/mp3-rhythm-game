@@ -94,3 +94,61 @@ PWA 的 runtimeCaching 已覆盖 `fonts.googleapis.com` / `fonts.gstatic.com`。
 **如实保留**：`#f5ce80` 是 `perfect` 判定文字与 1/4 轨音符的语义色（不是装饰高光，去掉会抹掉判定分级）；
 画布 `rgba(243,240,232,…)` 是 hairline 分隔线、节拍网格线与未播放波形的功能性层级；
 `backdrop-blur` 是氛围层；实验田 `src/drop-in/` 44 文件逐字节未动（内部状态层属 M3 真源语义）。
+
+## 性能与分析速率优化（DSP / Worker / 预渲染 PCM）
+
+**先测基线再动手**：71.5 秒合成信号的 DSP 基准 179.7ms；浏览器端到端「内置曲目就绪」中位
+28,497ms（其中约 26 秒耗在每次启动的 `OfflineAudioContext` 离线合成）；导入 WAV 落地中位
+164.7ms；JS 堆 36MB；长任务含 390–490ms。
+
+### 1. 内置曲目：一次确定性预渲染，取代每次启动的合成
+
+`public/builtin/morning-etude-22050.wav` 是**在真实浏览器里跑一次原合成器**导出的
+(L+R)/2、22050 Hz、16-bit PCM（3.15 MB）。运行时用纯 JS 解析 RIFF 头还原成双声道
+AudioBuffer（不走 `decodeAudioData`，避免被重采样到 AudioContext 采样率而偏离分析基准）。
+因为原合成用的是确定性 PRNG，mixdown(step=2) 与预渲染产物同口径，谱面/BPM/起音数不变。
+静态资源不可用时自动回退到原 `renderMorningEtudeBuffer(44100)` 合成链路。
+
+PWA 侧把 `wav` 纳入 `globPatterns`，并把 `maximumFileSizeToCacheInBytes` 放宽到 4 MiB，
+保证 3.15 MB 资源进 precache、离线可用；`sw.js` 里已实测同时包含 wav 与 worker chunk。
+
+### 2. DSP 算法全量优化（输出逐值一致）
+
+| 优化 | 原来 | 现在 |
+|---|---|---|
+| FFT 旋转因子 | 每层递推 `wlenR/wlenI` | 预计算 cos/sin 表，按增量索引查表 |
+| FFT 位反转 | 每帧 511 次迭代 + swap | 预计算 rev 表，窗函数填充时直接按位反转序写入 |
+| FFT 蝶形 | 反复读 q 侧数组、`k*stride` | 缓存读数、`ti` 递增、`k=0` 免乘分支 |
+| 频谱幅值 | `Math.hypot` | `Math.sqrt(re²+im²)` |
+| 对数压缩 | 每 bin `Math.log1p` | sqrt 均匀索引 LUT + 线性插值（偏差 <1e-6） |
+| 幅值缓冲 | 每帧 256 次赋值 | `mag/prevMag` 双缓冲交换 |
+| 节拍 DP | O(n×step) 次 `Math.log` | 罚分只依赖 dist，预计算 `penaltyByStep` |
+| 起音持续能量 | 每个起音扫一段 RMS | `rmsPrefix` 前缀和 O(1) |
+| 密度守卫 | 内层回扫 | 双指针 |
+| 声道降混 | 三层嵌套循环 | 常见 1/2 声道 × step 1/2 单层顺序访存特化 |
+
+`dsp.ts` 为纯函数层（可在 Worker/主线程共用），10 项输出指纹（BPM、置信度、起音数、
+节拍数、前 8 拍、三档谱面音符数、前 10 个音符、波形/能量前 8 项）与优化前**逐值一致**。
+
+### 3. Web Worker 分析 + 共享解码上下文
+
+`analyzer.worker.ts` 承接 DSP；`analyzer.ts` 只做声道拷贝（transfer）与结果组装，
+进度通过 `postMessage` 回传。Worker 内 `cooperativeYield=false`，不再有 `setTimeout(0)`
+让出开销；主线程回退路径仍按宏任务让出保证进度可见。Worker 创建失败/运行报错时
+自动重新拷贝声道并在主线程重跑。另抽出 `audioContext.ts` 共享一个轻量 AudioContext
+用于 `decodeAudioData` 与 `createBuffer`，避免每次导入新建再关闭。
+
+### 4. 实测结果（同一无头 Chromium、同一合成信号）
+
+| 指标 | 优化前 | 优化后 |
+|---|---|---|
+| 内置曲目就绪（中位） | 28,497 ms | **1,219 ms**（≈23×） |
+| DSP 纯耗时（中位） | 179.7 ms | **113.5 ms**（−37%） |
+| 导入 WAV 落地（中位） | 164.7 ms | 171 ms（端到端持平；decode 11–43ms、React 进度重渲染占主导） |
+| JS 堆 | 36 MB | 25 MB |
+| 最长长任务 | 390–490 ms | 261–337 ms |
+| 输出指纹 | 基准 | 10/10 逐值一致 |
+
+**如实说明**：导入链路的端到端墙钟未明显下降，收益集中在 DSP 计算本身与主线程不再阻塞；
+内置曲目的巨大提速来自把 26 秒的重复离线合成换成一次预渲染资源加载。
+CI 的 `Build` 步骤现在在失败时把日志尾部回显为 annotation，便于定位构建问题。

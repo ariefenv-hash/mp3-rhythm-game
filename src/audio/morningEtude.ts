@@ -1,5 +1,6 @@
 import type {AnalyzedTrack} from '../types/game';
 import {type AnalysisProgress, analyzeAudioBuffer} from './analyzer';
+import {getSharedDecodeContext} from './audioContext';
 
 export const MORNING_ETUDE_ID = 'builtin_morning_etude_v1';
 export const MORNING_ETUDE_COVER = '/src/assets/images/morning_etude_cover_1798730932158.jpg';
@@ -522,17 +523,11 @@ async function loadBuiltinPcm(): Promise<AudioBuffer> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`内置曲目资源加载失败 (${res.status})`);
   const {samples, sampleRate} = parseInt16Wav(await res.arrayBuffer());
-  const AC = window.AudioContext ||
-    (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
-  const ctx = new AC();
-  try {
-    const buffer = ctx.createBuffer(2, samples.length, sampleRate);
-    buffer.copyToChannel(samples, 0);
-    buffer.copyToChannel(samples, 1);
-    return buffer;
-  } finally {
-    void ctx.close();
-  }
+  const ctx = getSharedDecodeContext();
+  const buffer = ctx.createBuffer(2, samples.length, sampleRate);
+  buffer.copyToChannel(samples, 0);
+  buffer.copyToChannel(samples, 1);
+  return buffer;
 }
 
 export async function loadMorningEtudeTrack(

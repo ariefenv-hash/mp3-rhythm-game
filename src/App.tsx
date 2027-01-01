@@ -22,6 +22,7 @@ import {
   type PlayResult,
 } from './types/game';
 import {type AnalysisProgress, analyzeAudioBuffer} from './audio/analyzer';
+import {getSharedDecodeContext} from './audio/audioContext';
 import {loadMorningEtudeTrack, MORNING_ETUDE_ID} from './audio/morningEtude';
 import {
   buildTrackFingerprint,
@@ -165,19 +166,8 @@ export default function App() {
         const arrayBuf = await file.arrayBuffer();
         setAnalysisProgress({stage: '解码音频波形', percent: 12});
 
-        const AC =
-          window.AudioContext ||
-          (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
-        if (!AC) {
-          throw new Error('当前浏览器不支持 Web Audio API，请使用现代浏览器。');
-        }
-        const decodeCtx = new AC();
-        let decoded: AudioBuffer;
-        try {
-          decoded = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
-        } finally {
-          void decodeCtx.close();
-        }
+        const decodeCtx = getSharedDecodeContext();
+        const decoded: AudioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
 
         if (decoded.duration > MAX_AUDIO_DURATION_SEC + 1) {
           throw new Error(
