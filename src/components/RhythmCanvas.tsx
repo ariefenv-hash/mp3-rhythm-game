@@ -62,6 +62,13 @@ const LANE_COLORS: readonly {main: string; bright: string; rgb: string}[] = [
   {main: '#e8a849', bright: '#f5ce80', rgb: '232,168,73'},
 ];
 
+// 画布字体常量：避免每帧拼接字符串；显示体与 CSS 三角色保持一致
+const FONT_KEYCAP = (compact: boolean) => `600 ${compact ? 13 : 12}px "JetBrains Mono", monospace`;
+const FONT_JUDGE_BIG = '700 42px "JetBrains Mono", monospace';
+const FONT_JUDGE_SUB = '500 11px "Noto Sans SC", sans-serif';
+const FONT_JUDGE_LABEL = '700 22px "Fraunces", "Noto Serif SC", serif';
+const FONT_JUDGE_HINT = '500 11px "JetBrains Mono", monospace';
+
 const JUDGMENT_LABEL: Record<JudgmentType, {text: string; color: string}> = {
   perfect: {text: '完美', color: '#f5ce80'},
   great: {text: '精准', color: '#7fc2cc'},
@@ -818,7 +825,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         ctx2d.stroke();
 
         // Keycap legend inside receptor
-        ctx2d.font = `600 ${isCompactMobile ? 13 : 12}px "JetBrains Mono", monospace`;
+        ctx2d.font = FONT_KEYCAP(isCompactMobile);
         ctx2d.textAlign = 'center';
         ctx2d.textBaseline = 'middle';
         ctx2d.fillStyle = isDown ? LANE_COLORS[l].bright : 'rgba(243, 240, 232, 0.42)';
@@ -956,20 +963,20 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
           ctx2d.textBaseline = 'middle';
 
           if (combo >= 2) {
-            ctx2d.font = '700 42px "JetBrains Mono", monospace';
+            ctx2d.font = FONT_JUDGE_BIG;
             ctx2d.fillStyle = '#f3f0e8';
             ctx2d.fillText(String(combo), 0, -44);
-            ctx2d.font = '500 11px "Noto Sans SC", sans-serif';
+            ctx2d.font = FONT_JUDGE_SUB;
             ctx2d.fillStyle = 'rgba(243, 240, 232, 0.58)';
             ctx2d.fillText(`连击 · ${getMultiplier(combo)}x`, 0, -16);
           }
 
-          ctx2d.font = '700 22px "Outfit", "Noto Sans SC", sans-serif';
+          ctx2d.font = FONT_JUDGE_LABEL;
           ctx2d.fillStyle = feedback.color;
           ctx2d.fillText(feedback.text, 0, 12);
 
           if (feedback.subText) {
-            ctx2d.font = '500 11px "JetBrains Mono", monospace';
+            ctx2d.font = FONT_JUDGE_HINT;
             ctx2d.fillStyle = 'rgba(243, 240, 232, 0.72)';
             ctx2d.fillText(feedback.subText, 0, 32);
           }

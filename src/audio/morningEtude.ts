@@ -474,11 +474,78 @@ export async function renderMorningEtudeBuffer(sampleRate = 44100): Promise<Audi
   return offline.startRendering();
 }
 
+/**
+ * 解析自带的 16-bit PCM WAV（标准 RIFF 头），直接构造 AudioBuffer。
+ * 不走 decodeAudioData：避免浏览器把 22050 Hz 重采样到 AudioContext 采样率而偏离分析基准。
+ */
+function parseInt16Wav(buf: ArrayBuffer): {samples: Float32Array<ArrayBuffer>; sampleRate: number} {
+  const dv = new DataView(buf);
+  const tag = (o: number) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('内置曲目资源格式不正确');
+  let off = 12;
+  let sampleRate = 0;
+  let bits = 0;
+  let channels = 0;
+  let dataOff = -1;
+  let dataLen = 0;
+  while (off + 8 <= dv.byteLength) {
+    const id = tag(off);
+    const size = dv.getUint32(off + 4, true);
+    if (id === 'fmt ' && size >= 16) {
+      channels = dv.getUint16(off + 10, true);
+      sampleRate = dv.getUint32(off + 12, true);
+      bits = dv.getUint16(off + 22, true);
+    } else if (id === 'data') {
+      dataOff = off + 8;
+      dataLen = size;
+    }
+    off += 8 + size + (size & 1);
+    if (dataOff >= 0 && sampleRate > 0) break;
+  }
+  if (dataOff < 0 || bits !== 16 || channels < 1 || sampleRate < 8000) {
+    throw new Error('内置曲目资源缺少可用的 PCM 数据');
+  }
+  const count = Math.min(dataLen >> 1, (dv.byteLength - dataOff) >> 1) / channels;
+  const samples = new Float32Array(new ArrayBuffer(Math.floor(count) * 4));
+  const inv = 1 / (32768 * channels);
+  for (let i = 0; i < samples.length; i++) {
+    let sum = 0;
+    for (let c = 0; c < channels; c++) sum += dv.getInt16(dataOff + (i * channels + c) * 2, true);
+    samples[i] = sum * inv;
+  }
+  return {samples, sampleRate};
+}
+
+/** 载入预渲染 PCM 并还原成双声道 AudioBuffer（两声道同源 mono，mixdown 与原始渲染同口径）。 */
+async function loadBuiltinPcm(): Promise<AudioBuffer> {
+  const url = `${import.meta.env.BASE_URL}builtin/morning-etude-22050.wav`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`内置曲目资源加载失败 (${res.status})`);
+  const {samples, sampleRate} = parseInt16Wav(await res.arrayBuffer());
+  const AC = window.AudioContext ||
+    (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
+  const ctx = new AC();
+  try {
+    const buffer = ctx.createBuffer(2, samples.length, sampleRate);
+    buffer.copyToChannel(samples, 0);
+    buffer.copyToChannel(samples, 1);
+    return buffer;
+  } finally {
+    void ctx.close();
+  }
+}
+
 export async function loadMorningEtudeTrack(
   onProgress?: (p: AnalysisProgress) => void
 ): Promise<AnalyzedTrack> {
-  onProgress?.({stage: '合成内置《晨光练习曲》音频', percent: 12});
-  const buffer = await renderMorningEtudeBuffer(44100);
+  onProgress?.({stage: '载入内置《晨光练习曲》', percent: 12});
+  let buffer: AudioBuffer;
+  try {
+    buffer = await loadBuiltinPcm();
+  } catch {
+    // 静态资源不可用（老 WebView / 离线资源缺失）时回退到确定性离线合成
+    buffer = await renderMorningEtudeBuffer(44100);
+  }
   return analyzeAudioBuffer(buffer, {
     id: MORNING_ETUDE_ID,
     title: '晨光练习曲',
