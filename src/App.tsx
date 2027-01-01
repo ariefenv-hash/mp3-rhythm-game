@@ -56,7 +56,11 @@ import {
   StartFab,
 } from './components/LibraryChrome';
 import {AospRippleSurface} from './drop-in/components/AospRippleSurface';
-import {ACCENT_HEX} from './theme/expressiveBridge';
+import {type AppPalette, applyAppPalette, currentPalette, DEFAULT_PALETTE, resetAppPalette} from './theme/palette';
+import {
+  analyzeImageFile, buildThemeFromSeed, clearStoredTheme, INITIAL_THEME_STATE,
+  type ImageThemeState, loadStoredTheme, saveStoredTheme,
+} from './theme/imageTheme';
 import {hexToRgbaWave} from './drop-in/aosp/dynamicColor';
 
 const STUDIO_BACKDROP_URL = '/src/assets/images/stage_studio_backdrop_1798730932095.jpg';
@@ -137,7 +141,13 @@ export default function App() {
   const [result, setResult] = useState<PlayResult | null>(null);
   const [recordsVersion, setRecordsVersion] = useState(0);
 
-  const [showCalibration, setShowCalibration] = useState(false);
+  // —— 第 r55 轮：图片主题（AOSP 真源取色 → 整套 M3 色角色）——
+  const [imageTheme, setImageTheme] = useState<ImageThemeState>(INITIAL_THEME_STATE);
+  const [themePalette, setThemePalette] = useState<AppPalette>(DEFAULT_PALETTE);
+  const themeFileRef = useRef<File | null>(null);
+  const bgUrlRef = useRef<string | null>(null);
+
+    const [showCalibration, setShowCalibration] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
   const [hud, setHud] = useState<HudSnapshot>({
@@ -477,6 +487,81 @@ export default function App() {
     else setShowSettings(true);
   }, []);
 
+  const persistTheme = useCallback((patch: Partial<ImageThemeState> & {seed?: string}) => {
+    setImageTheme((prev) => {
+      const next = {...prev, ...patch};
+      void saveStoredTheme({
+        seed: next.seed, seeds: next.seeds, blur: next.blur, dim: next.dim,
+        file: themeFileRef.current,
+      });
+      return next;
+    });
+    document.documentElement.style.setProperty('--bg-blur', `${patch.blur ?? imageTheme.blur}px`);
+    document.documentElement.style.setProperty('--bg-dim', String(patch.dim ?? imageTheme.dim));
+  }, [imageTheme.blur, imageTheme.dim]);
+
+  const applySeed = useCallback((seed: string, seeds?: string[], file?: File | null) => {
+    const palette = buildThemeFromSeed(seed).palette;
+    applyAppPalette(palette);
+    setThemePalette(palette);
+    if (file) themeFileRef.current = file;
+    persistTheme({seed, ...(seeds ? {seeds} : {})});
+  }, [persistTheme]);
+
+  const handleThemeImage = useCallback(async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('请选择图片文件（JPG / PNG / WebP）。');
+      return;
+    }
+    try {
+      const analysis = await analyzeImageFile(file);
+      const url = URL.createObjectURL(file);
+      if (bgUrlRef.current) URL.revokeObjectURL(bgUrlRef.current);
+      bgUrlRef.current = url;
+      applySeed(analysis.seeds[0] ?? '#e8a849', analysis.seeds, file);
+      setImageTheme((prev) => ({...prev, bgUrl: url}));
+      setErrorMsg(null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '无法在本机解析图片');
+    }
+  }, [applySeed]);
+
+  const resetTheme = useCallback(() => {
+    resetAppPalette();
+    setThemePalette(DEFAULT_PALETTE);
+    void clearStoredTheme();
+    themeFileRef.current = null;
+    if (bgUrlRef.current) URL.revokeObjectURL(bgUrlRef.current);
+    bgUrlRef.current = null;
+    document.documentElement.style.setProperty('--bg-blur', '0px');
+    document.documentElement.style.setProperty('--bg-dim', '0.88');
+    setImageTheme(INITIAL_THEME_STATE);
+  }, []);
+
+  // 启动时恢复上次图片主题（种子 + 背景 Blob），与曲库恢复并行、互不阻塞
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stored = await loadStoredTheme();
+      if (cancelled || !stored) return;
+      const palette = buildThemeFromSeed(stored.seed).palette;
+      applyAppPalette(palette);
+      setThemePalette(palette);
+      themeFileRef.current = stored.file
+        ? new File([stored.file], 'theme-background', {type: stored.file.type || 'image/jpeg'})
+        : null;
+      let url: string | null = null;
+      if (stored.file) url = URL.createObjectURL(stored.file);
+      bgUrlRef.current = url;
+      document.documentElement.style.setProperty('--bg-blur', `${stored.blur}px`);
+      document.documentElement.style.setProperty('--bg-dim', String(stored.dim));
+      setImageTheme({
+        seed: stored.seed, seeds: stored.seeds, blur: stored.blur, dim: stored.dim, bgUrl: url,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const activeNav: NavDestination | null = showCalibration
     ? 'calibration'
     : showSettings
@@ -598,7 +683,7 @@ export default function App() {
   const isGameActiveView = phase === 'playing' || phase === 'paused';
 
   return (
-    <div className="relative min-h-dvh w-full bg-[#111317] text-[#f3f0e8]">
+    <div className="relative min-h-dvh w-full bg-[var(--c-stage)] text-[var(--c-ivory)]">
       {/* Hidden file pickers：多选 + 文件夹 */}
       <input
         ref={fileInputRef}
@@ -618,28 +703,36 @@ export default function App() {
         data-testid="folder-input"
       />
 
-      {/* Subtle architectural concert studio backdrop */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      {/* 背景：默认建筑摄影 / 图片主题时为上传图（模糊与压暗可调），PWA 与 APK 共用 */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true" data-testid="app-backdrop">
         <img
-          src={STUDIO_BACKDROP_URL}
+          src={imageTheme.bgUrl ?? STUDIO_BACKDROP_URL}
           alt=""
           referrerPolicy="no-referrer"
+          data-testid={imageTheme.bgUrl ? 'theme-backdrop-img' : undefined}
           className={`h-full w-full object-cover transition-opacity duration-500 ${
-            isGameActiveView ? 'opacity-22' : 'opacity-30'
+            imageTheme.bgUrl ? '' : (isGameActiveView ? 'opacity-22' : 'opacity-30')
           }`}
+          style={imageTheme.bgUrl ? {filter: `blur(${imageTheme.blur}px)`} : undefined}
         />
-        <div className="absolute inset-0 bg-[#111317]/88" />
+        <div
+          className={imageTheme.bgUrl ? '' : 'absolute inset-0 bg-stage-88'}
+          style={imageTheme.bgUrl ? {
+            position: 'absolute', inset: 0,
+            backgroundColor: `color-mix(in srgb, var(--c-stage) ${Math.round(imageTheme.dim * 100)}%, transparent)`,
+          } : undefined}
+        />
       </div>
 
       {/* Drag & drop overlay */}
       {isDragging && phase === 'lobby' && (
-        <div className="micro-enter fixed inset-0 z-40 flex items-center justify-center bg-[#111317]/82 p-6 backdrop-blur-sm">
-          <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed border-[#e8a849] bg-[#181b22] px-8 py-12 text-center">
-            <Upload className="h-9 w-9 text-[#e8a849]" />
-            <p className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
+        <div className="micro-enter fixed inset-0 z-40 flex items-center justify-center bg-stage-82 p-6 backdrop-blur-sm">
+          <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed border-[var(--c-accent)] bg-[var(--c-surface)] px-8 py-12 text-center">
+            <Upload className="h-9 w-9 text-[var(--c-accent)]" />
+            <p className="mt-4 font-display text-lg font-semibold text-[var(--c-ivory)]">
               松开即可导入音频或整个文件夹
             </p>
-            <p className="mt-1.5 text-xs text-[#9e9a90]">
+            <p className="mt-1.5 text-xs text-[var(--c-muted)]">
               支持一次多首 · 100 MB / 8 分钟以内 · 仅在本机浏览器解析
             </p>
           </div>
@@ -652,12 +745,12 @@ export default function App() {
           {/* 应用图标与名称已由浏览器标签页的 favicon + <title> 呈现，顶部不再重复 App Bar */}
           <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pt-8">
             {errorMsg && (
-              <div className="micro-enter mb-5 flex items-center justify-between gap-4 rounded-xl border border-[#d96b6b]/40 bg-[#d96b6b]/10 px-4 py-3 text-sm text-[#f0c7c7]">
+              <div className="micro-enter mb-5 flex items-center justify-between gap-4 rounded-xl border border-danger-40 bg-danger-10 px-4 py-3 text-sm text-[var(--c-danger-soft)]">
                 <span>{errorMsg}</span>
                 <button
                   type="button"
                   onClick={() => setErrorMsg(null)}
-                  className="micro-nav micro-press micro-focus text-xs font-medium text-[#f3f0e8] underline-offset-4 hover:underline shrink-0"
+                  className="micro-nav micro-press micro-focus text-xs font-medium text-[var(--c-ivory)] underline-offset-4 hover:underline shrink-0"
                 >
                   知道了
                 </button>
@@ -666,10 +759,10 @@ export default function App() {
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_420px] lg:items-stretch xl:grid-cols-[minmax(0,1.18fr)_460px] xl:gap-8">
               {/* 当前曲目 Filled Card：12dp 圆角 / level0 无投影 */}
-              <section className="flex flex-col rounded-xl border border-hairline bg-[#181b22] p-5 sm:p-7">
+              <section className="flex flex-col rounded-xl border border-hairline bg-[var(--c-surface)] p-5 sm:p-7">
                 {/* Hero Track Header */}
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                  <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-hairline bg-[#12151a] sm:h-28 sm:w-36">
+                  <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-hairline bg-[var(--c-inset)] sm:h-28 sm:w-36">
                     {track?.coverUrl ? (
                       <img
                         src={track.coverUrl}
@@ -678,14 +771,14 @@ export default function App() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center bg-[#20242d] text-[#e8a849]">
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-[var(--c-raised)] text-[var(--c-accent)]">
                         <AudioWaveform className="h-8 w-8" />
                       </div>
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9e9a90]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--c-muted)]">
                       <span>{track?.isBuiltIn ? '内置示例' : '本地导入'}</span>
                       {track && (
                         <>
@@ -698,10 +791,10 @@ export default function App() {
                         </>
                       )}
                     </div>
-                    <h1 className="mt-1.5 truncate font-display text-2xl font-semibold tracking-tight text-[#f3f0e8] sm:text-3xl">
+                    <h1 className="mt-1.5 truncate font-display text-2xl font-semibold tracking-tight text-[var(--c-ivory)] sm:text-3xl">
                       {track ? track.title : '晨光练习曲'}
                     </h1>
-                    <p className="mt-1 text-xs text-[#9e9a90] sm:text-sm">
+                    <p className="mt-1 text-xs text-[var(--c-muted)] sm:text-sm">
                       {isInitializingBuiltIn
                         ? `${analysisProgress.stage}（${analysisProgress.percent}%）`
                         : track?.subtitle ?? '准备就绪'}
@@ -711,7 +804,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setLibraryOpen(true)}
-                        className="micro-press micro-focus py-1.5 text-xs font-medium text-[#e8a849]"
+                        className="micro-press micro-focus py-1.5 text-xs font-medium text-[var(--c-accent)]"
                         data-testid="open-library"
                       >
                         曲库切换{library.length > 0 ? `（${library.length} 首）` : ''} ›
@@ -720,7 +813,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={switchToBuiltIn}
-                          className="micro-press micro-focus py-1.5 text-xs font-medium text-[#9e9a90] hover:text-[#e8a849]"
+                          className="micro-press micro-focus py-1.5 text-xs font-medium text-[var(--c-muted)] hover:text-[var(--c-accent)]"
                         >
                           切换回内置《晨光练习曲》
                         </button>
@@ -730,8 +823,8 @@ export default function App() {
                 </div>
 
                 {/* Waveform Energy Overview */}
-                <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] px-4 py-3.5">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#9e9a90]">
+                <div className="mt-6 rounded-xl border border-hairline bg-[var(--c-inset)] px-4 py-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--c-muted)]">
                     <span>音频波形与动态包络</span>
                     <span className="font-mono tabular-nums">
                       {track ? `校准偏移 ${settings.offsetMs > 0 ? `+${settings.offsetMs}` : settings.offsetMs} ms` : '等待解析'}
@@ -740,8 +833,8 @@ export default function App() {
                   {track ? (
                     <WaveformPreview waveform={track.waveform} progress={0} height={48} />
                   ) : (
-                    <div className="flex h-12 items-center gap-2 text-xs text-[#9e9a90]">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#e8a849]" />
+                    <div className="flex h-12 items-center gap-2 text-xs text-[var(--c-muted)]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[var(--c-accent)]" />
                       <span>正在本机渲染并分析音频…</span>
                     </div>
                   )}
@@ -749,13 +842,13 @@ export default function App() {
 
                 {/* Difficulty Segmented Button：连接描边三档 */}
                 <div className="mt-6">
-                  <div className="flex items-center justify-between text-xs text-[#9e9a90]">
+                  <div className="flex items-center justify-between text-xs text-[var(--c-muted)]">
                     <span>谱面密度</span>
-                    <span className="font-mono tabular-nums text-[#c9c4b9]">
+                    <span className="font-mono tabular-nums text-[var(--c-ivory-soft)]">
                       {track ? `${activeNotes.length} 音符 · ${holdCount} 长按` : '—'}
                     </span>
                   </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-[#12151a] p-1.5">
+                  <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--c-inset)] p-1.5">
                     {DIFFICULTIES.map((d) => {
                       const active = difficulty === d;
                       const count = track ? track.charts[d].length : 0;
@@ -766,8 +859,8 @@ export default function App() {
                           onClick={() => setDifficulty(d)}
                           className={`micro-press micro-focus flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-2 text-center transition-colors ${
                             active
-                              ? 'bg-[#252a35] text-[#e8a849]'
-                              : 'text-[#9e9a90] hover:text-[#f3f0e8]'
+                              ? 'bg-[var(--c-selected)] text-[var(--c-accent)]'
+                              : 'text-[var(--c-muted)] hover:text-[var(--c-ivory)]'
                           }`}
                         >
                           <span className="text-sm font-semibold whitespace-nowrap">
@@ -780,17 +873,17 @@ export default function App() {
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs text-[#9e9a90]">
+                  <p className="mt-2 text-xs text-[var(--c-muted)]">
                     {DIFFICULTY_META[difficulty].description}
                   </p>
                 </div>
 
                 {/* Local Best Record Line */}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs">
-                  <span className="text-[#9e9a90]">当前难度本地最佳</span>
+                  <span className="text-[var(--c-muted)]">当前难度本地最佳</span>
                   {bestRecord ? (
-                    <div className="flex items-center gap-2 font-mono tabular-nums text-[#f3f0e8]">
-                      <span className="font-semibold text-[#e8a849]">{bestRecord.rank}</span>
+                    <div className="flex items-center gap-2 font-mono tabular-nums text-[var(--c-ivory)]">
+                      <span className="font-semibold text-[var(--c-accent)]">{bestRecord.rank}</span>
                       <span aria-hidden="true" className="text-white/20">·</span>
                       <span>{bestRecord.score.toLocaleString()}</span>
                       <span aria-hidden="true" className="text-white/20">·</span>
@@ -798,14 +891,14 @@ export default function App() {
                       {bestRecord.medianAbsErrorMs !== null && (
                         <>
                           <span aria-hidden="true" className="text-white/20">·</span>
-                          <span className="text-[#9e9a90]">
+                          <span className="text-[var(--c-muted)]">
                             误差 {bestRecord.medianAbsErrorMs.toFixed(1)}ms
                           </span>
                         </>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[#9e9a90]">尚无演奏记录</span>
+                    <span className="text-[var(--c-muted)]">尚无演奏记录</span>
                   )}
                 </div>
 
@@ -824,21 +917,21 @@ export default function App() {
                 {/* 导入动作（涟漪包裹，沿用实验田 A17 RippleShader） */}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
                   <AospRippleSurface
-                    className="rounded-xl border border-hairline bg-[#20242d]"
-                    color={hexToRgbaWave(ACCENT_HEX, 0.22)}
+                    className="rounded-xl border border-hairline bg-[var(--c-raised)]"
+                    color={hexToRgbaWave(currentPalette().accent, 0.22)}
                     maskRadius={12}
                   >
                     <button
                       type="button"
                       onClick={openFilePicker}
-                      className="micro-press micro-focus inline-flex h-11 items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] hover:text-[#e8a849]"
+                      className="micro-press micro-focus inline-flex h-11 items-center justify-center gap-2 px-5 text-sm font-medium text-[var(--c-ivory)] hover:text-[var(--c-accent)]"
                     >
-                      <Upload className="h-4 w-4 text-[#e8a849]" />
+                      <Upload className="h-4 w-4 text-[var(--c-accent)]" />
                       <span>导入音频（可多选）</span>
                     </button>
                   </AospRippleSurface>
-                  <span className="text-[11px] leading-relaxed text-[#9e9a90]">
-                    轨道键位：<strong className="font-mono text-[#d6d2c8]">{LANE_KEYS.join(' · ')}</strong>（手机直接触控四轨）
+                  <span className="text-[11px] leading-relaxed text-[var(--c-muted)]">
+                    轨道键位：<strong className="font-mono text-[var(--c-ivory-dim)]">{LANE_KEYS.join(' · ')}</strong>（手机直接触控四轨）
                     <br />
                     Esc 暂停 / 继续 · Space 开始 / 重开 · 仅在本机解析，绝不上传
                   </span>
@@ -852,10 +945,10 @@ export default function App() {
               </section>
 
               {/* 桌面右侧：谱面实时预览（M3 双栏 / 宽屏布局） */}
-              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-xl border border-hairline bg-[#14171c]/90 lg:flex">
+              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-xl border border-hairline bg-preview-90 lg:flex">
                 <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 text-xs">
-                  <span className="font-medium text-[#d6d2c8]">谱面实时预览</span>
-                  <span className="font-mono tabular-nums text-[#9e9a90]">
+                  <span className="font-medium text-[var(--c-ivory-dim)]">谱面实时预览</span>
+                  <span className="font-mono tabular-nums text-[var(--c-muted)]">
                     {track ? `${track.bpm} BPM · ${DIFFICULTY_META[difficulty].label}` : '准备中'}
                   </span>
                 </div>
@@ -870,7 +963,7 @@ export default function App() {
                       countdown={0}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-[#9e9a90]">
+                    <div className="flex h-full items-center justify-center text-xs text-[var(--c-muted)]">
                       正在生成预览谱面…
                     </div>
                   )}
@@ -906,39 +999,39 @@ export default function App() {
       {/* ==================== ANALYZING VIEW（批量队列进度） ==================== */}
       {phase === 'analyzing' && (
         <div className="relative z-20 flex min-h-dvh items-center justify-center px-6">
-          <div className="micro-enter w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-7 text-center backdrop-blur-md">
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#e8a849]" />
-            <h2 className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
+          <div className="micro-enter w-full max-w-md rounded-2xl border border-hairline bg-[var(--c-surface)] p-7 text-center backdrop-blur-md">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[var(--c-accent)]" />
+            <h2 className="mt-4 font-display text-lg font-semibold text-[var(--c-ivory)]">
               正在本机批量解析音频
             </h2>
-            <p className="mt-1.5 truncate text-xs text-[#9e9a90]">
+            <p className="mt-1.5 truncate text-xs text-[var(--c-muted)]">
               {batch ? `第 ${batch.index + 1}/${batch.total} 首 · ${batch.currentTitle}` : analysisProgress.stage}
             </p>
-            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
+            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--c-selected)]">
               <div
-                className="h-full rounded-full bg-[#e8a849] transition-all duration-150"
+                className="h-full rounded-full bg-[var(--c-accent)] transition-all duration-150"
                 style={{width: `${Math.max(4, Math.min(100, analysisProgress.percent))}%`}}
               />
             </div>
-            <p className="micro-num mt-2 font-mono text-xs tabular-nums text-[#9e9a90]">
+            <p className="micro-num mt-2 font-mono text-xs tabular-nums text-[var(--c-muted)]">
               {analysisProgress.percent}% · {analysisProgress.stage}
             </p>
             {batch && batch.total > 1 && (
               <>
-                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--c-selected)]">
                   <div
-                    className="h-full rounded-full bg-[#5da9b4] transition-all duration-200"
+                    className="h-full rounded-full bg-[var(--c-teal)] transition-all duration-200"
                     style={{
                       width: `${Math.min(100, ((batch.index + analysisProgress.percent / 100) / batch.total) * 100)}%`,
                     }}
                   />
                 </div>
-                <p className="mt-2 font-mono text-[11px] tabular-nums text-[#9e9a90]">
+                <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--c-muted)]">
                   总进度 {Math.min(100, Math.round(((batch.index + analysisProgress.percent / 100) / batch.total) * 100))}% · 已完成 {batch.newIds.length} · 跳过 {batch.errors.length}
                 </p>
               </>
             )}
-            <p className="mt-3 text-[11px] text-[#9e9a90]">音乐不会离开你的设备</p>
+            <p className="mt-3 text-[11px] text-[var(--c-muted)]">音乐不会离开你的设备</p>
           </div>
         </div>
       )}
@@ -947,56 +1040,56 @@ export default function App() {
       {isGameActiveView && track && (
         <div className="relative z-10 flex h-dvh-safe flex-col overflow-hidden">
           {/* Compact top HUD (<= 56px tall, well within 15% mobile cap) */}
-          <header className="pt-safe shrink-0 border-b border-hairline bg-[#111317]/90 backdrop-blur-md">
+          <header className="pt-safe shrink-0 border-b border-hairline bg-stage-90 backdrop-blur-md">
             <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
               {/* Left: HP & Song */}
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="w-24 shrink-0 sm:w-32">
                   <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
-                    <span className={hud.hp <= 30 ? 'text-[#d96b6b]' : 'text-[#c9c4b9]'}>
+                    <span className={hud.hp <= 30 ? 'text-[var(--c-danger)]' : 'text-[var(--c-ivory-soft)]'}>
                       生命
                     </span>
-                    <span className={hud.hp <= 30 ? 'text-[#d96b6b]' : 'text-[#f3f0e8]'}>
+                    <span className={hud.hp <= 30 ? 'text-[var(--c-danger)]' : 'text-[var(--c-ivory)]'}>
                       {Math.round(hud.hp)}%
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--c-selected)]">
                     <div
                       className={`h-full rounded-full transition-all duration-100 ${
                         hud.hp <= 30
-                          ? 'bg-[#d96b6b]'
+                          ? 'bg-[var(--c-danger)]'
                           : hud.hp <= 60
-                          ? 'bg-[#e8a849]'
-                          : 'bg-[#5da9b4]'
+                          ? 'bg-[var(--c-accent)]'
+                          : 'bg-[var(--c-teal)]'
                       }`}
                       style={{width: `${Math.max(0, Math.min(100, hud.hp))}%`}}
                     />
                   </div>
                 </div>
-                <span className="hidden truncate text-xs text-[#9e9a90] md:inline">
+                <span className="hidden truncate text-xs text-[var(--c-muted)] md:inline">
                   {track.title} · {DIFFICULTY_META[difficulty].label}
                 </span>
               </div>
 
               {/* Center: Live Score & Time */}
               <div className="text-center shrink-0">
-                <div className="font-mono text-lg font-semibold leading-none tabular-nums text-[#f3f0e8] sm:text-xl">
+                <div className="font-mono text-lg font-semibold leading-none tabular-nums text-[var(--c-ivory)] sm:text-xl">
                   {hud.score.toLocaleString()}
                 </div>
-                <div className="mt-1 font-mono text-[10px] tabular-nums text-[#9e9a90]">
+                <div className="mt-1 font-mono text-[10px] tabular-nums text-[var(--c-muted)]">
                   {formatDuration(hud.currentTime)} / {formatDuration(hud.duration)}
                 </div>
               </div>
 
               {/* Right: Accuracy & Pause */}
               <div className="flex flex-1 items-center justify-end gap-3">
-                <span className="hidden font-mono text-xs tabular-nums text-[#c9c4b9] sm:inline">
+                <span className="hidden font-mono text-xs tabular-nums text-[var(--c-ivory-soft)] sm:inline">
                   {hud.accuracy.toFixed(1)}%
                 </span>
                 <button
                   type="button"
                   onClick={phase === 'paused' ? resumePlay : pausePlay}
-                  className="micro-press micro-focus inline-flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-[#1c2028] text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                  className="micro-press micro-focus inline-flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-[var(--c-drawer)] text-[var(--c-ivory)] transition-colors hover:border-[var(--c-accent)] hover:text-[var(--c-accent)]"
                   aria-label={phase === 'paused' ? '继续演奏' : '暂停演奏'}
                 >
                   {phase === 'paused' ? (
@@ -1008,9 +1101,9 @@ export default function App() {
               </div>
             </div>
             {/* Razor-thin progress bar */}
-            <div className="h-[2px] w-full bg-[#252a35]">
+            <div className="h-[2px] w-full bg-[var(--c-selected)]">
               <div
-                className="h-full bg-[#e8a849] transition-[width] duration-75"
+                className="h-full bg-[var(--c-accent)] transition-[width] duration-75"
                 style={{width: `${Math.min(100, Math.max(0, hud.progress * 100))}%`}}
               />
             </div>
@@ -1021,15 +1114,15 @@ export default function App() {
             {/* Desktop left telemetry margin */}
             <div className="hidden w-52 flex-col justify-between px-6 py-10 text-right lg:flex">
               <div>
-                <div className="text-xs text-[#9e9a90]">连击倍率</div>
-                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[#e8a849]">
+                <div className="text-xs text-[var(--c-muted)]">连击倍率</div>
+                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[var(--c-accent)]">
                   {hud.multiplier}x
                 </div>
-                <div className="mt-1 font-mono text-xs tabular-nums text-[#9e9a90]">
+                <div className="mt-1 font-mono text-xs tabular-nums text-[var(--c-muted)]">
                   {hud.combo} 连击
                 </div>
               </div>
-              <div className="space-y-1.5 text-xs text-[#9e9a90]">
+              <div className="space-y-1.5 text-xs text-[var(--c-muted)]">
                 <div>速度 {settings.scrollSpeed.toFixed(2)}x</div>
                 <div className="font-mono tabular-nums">
                   偏移 {settings.offsetMs > 0 ? `+${settings.offsetMs}` : settings.offsetMs} ms
@@ -1052,12 +1145,12 @@ export default function App() {
 
               {/* Resume Countdown Overlay */}
               {phase === 'playing' && countdown > 0 && (
-                <div className="micro-enter pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#111317]/40 backdrop-blur-[2px]">
+                <div className="micro-enter pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-stage-40 backdrop-blur-[2px]">
                   <div className="text-center">
-                    <div className="font-display text-7xl font-bold leading-none text-[#e8a849]">
+                    <div className="font-display text-7xl font-bold leading-none text-[var(--c-accent)]">
                       {countdown}
                     </div>
-                    <p className="mt-2 text-xs text-[#d6d2c8]">准备恢复演奏</p>
+                    <p className="mt-2 text-xs text-[var(--c-ivory-dim)]">准备恢复演奏</p>
                   </div>
                 </div>
               )}
@@ -1067,23 +1160,23 @@ export default function App() {
             <div className="hidden w-52 flex-col justify-between px-6 py-10 text-left lg:flex">
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#f5ce80]">完美</span>
-                  <span className="font-mono tabular-nums text-[#f3f0e8]">{hud.counts.perfect}</span>
+                  <span className="text-[var(--c-accent-bright)]">完美</span>
+                  <span className="font-mono tabular-nums text-[var(--c-ivory)]">{hud.counts.perfect}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#7fc2cc]">精准</span>
-                  <span className="font-mono tabular-nums text-[#f3f0e8]">{hud.counts.great}</span>
+                  <span className="text-[var(--c-teal-soft)]">精准</span>
+                  <span className="font-mono tabular-nums text-[var(--c-ivory)]">{hud.counts.great}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#c9c4b9]">良好</span>
-                  <span className="font-mono tabular-nums text-[#f3f0e8]">{hud.counts.good}</span>
+                  <span className="text-[var(--c-ivory-soft)]">良好</span>
+                  <span className="font-mono tabular-nums text-[var(--c-ivory)]">{hud.counts.good}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#d96b6b]">失误</span>
-                  <span className="font-mono tabular-nums text-[#f3f0e8]">{hud.counts.miss}</span>
+                  <span className="text-[var(--c-danger)]">失误</span>
+                  <span className="font-mono tabular-nums text-[var(--c-ivory)]">{hud.counts.miss}</span>
                 </div>
               </div>
-              <div className="text-[11px] leading-relaxed text-[#9e9a90]">
+              <div className="text-[11px] leading-relaxed text-[var(--c-muted)]">
                 按键 D · F · J · K
                 <br />
                 Esc 暂停
@@ -1094,9 +1187,9 @@ export default function App() {
           {/* Pause Overlay Modal */}
           {phase === 'paused' && (
             <div className="micro-enter fixed inset-0 z-40 flex items-center justify-center bg-black/68 p-4 backdrop-blur-sm">
-              <div className="micro-enter w-full max-w-sm rounded-2xl border border-hairline bg-[#181b22] p-6 text-center">
-                <h2 className="font-display text-xl font-semibold text-[#f3f0e8]">已暂停</h2>
-                <p className="mt-1 truncate text-xs text-[#9e9a90]">
+              <div className="micro-enter w-full max-w-sm rounded-2xl border border-hairline bg-[var(--c-surface)] p-6 text-center">
+                <h2 className="font-display text-xl font-semibold text-[var(--c-ivory)]">已暂停</h2>
+                <p className="mt-1 truncate text-xs text-[var(--c-muted)]">
                   {track.title} · {DIFFICULTY_META[difficulty].label} · {formatDuration(hud.currentTime)} / {formatDuration(hud.duration)}
                 </p>
 
@@ -1104,7 +1197,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={resumePlay}
-                    className="micro-press micro-focus inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#e8a849] text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+                    className="micro-press micro-focus inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--c-accent)] text-sm font-semibold text-[var(--c-stage)] transition-colors hover:bg-[var(--c-accent)]"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>继续演奏（Esc）</span>
@@ -1112,16 +1205,16 @@ export default function App() {
                   <button
                     type="button"
                     onClick={startPlay}
-                    className="micro-press micro-focus inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-[#20242d] text-sm font-medium text-[#f3f0e8] transition-colors hover:border-hairline"
+                    className="micro-press micro-focus inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-[var(--c-raised)] text-sm font-medium text-[var(--c-ivory)] transition-colors hover:border-hairline"
                   >
-                    <RotateCcw className="h-4 w-4 text-[#9e9a90]" />
+                    <RotateCcw className="h-4 w-4 text-[var(--c-muted)]" />
                     <span>重新演奏</span>
                   </button>
                   <div className="grid grid-cols-2 gap-2.5 pt-1">
                     <button
                       type="button"
                       onClick={() => setShowCalibration(true)}
-                      className="micro-press micro-focus inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                      className="micro-press micro-focus inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[var(--c-preview)] text-xs font-medium text-[var(--c-ivory-dim)] transition-colors hover:border-[var(--c-accent)] hover:text-[var(--c-accent)]"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>音画校准</span>
@@ -1129,7 +1222,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowSettings(true)}
-                      className="micro-press micro-focus inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[#14171c] text-xs font-medium text-[#d6d2c8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                      className="micro-press micro-focus inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-[var(--c-preview)] text-xs font-medium text-[var(--c-ivory-dim)] transition-colors hover:border-[var(--c-accent)] hover:text-[var(--c-accent)]"
                     >
                       <Settings className="h-3.5 w-3.5" />
                       <span>设置</span>
@@ -1138,7 +1231,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={backToLobby}
-                    className="micro-press micro-focus mt-1 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
+                    className="micro-press micro-focus mt-1 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs text-[var(--c-muted)] transition-colors hover:bg-[var(--c-selected)] hover:text-[var(--c-ivory)]"
                   >
                     返回选曲 / 换歌
                   </button>
@@ -1166,6 +1259,7 @@ export default function App() {
 
       {/* Shared Modals */}
       <CalibrationModal
+        accentHex={themePalette.accent}
         open={showCalibration}
         offsetMs={settings.offsetMs}
         volume={settings.volume}
@@ -1174,6 +1268,19 @@ export default function App() {
       />
 
       <SettingsDrawer
+        accentHex={themePalette.accent}
+        theme={{
+          active: Boolean(imageTheme.seed),
+          seed: imageTheme.seed,
+          seeds: imageTheme.seeds,
+          blur: imageTheme.blur,
+          dim: imageTheme.dim,
+          onImage: (file) => void handleThemeImage(file),
+          onSeed: (seed) => applySeed(seed),
+          onBlur: (v) => persistTheme({blur: v}),
+          onDim: (v) => persistTheme({dim: v}),
+          onReset: resetTheme,
+        }}
         open={showSettings}
         settings={settings}
         onUpdateSettings={updateSettings}

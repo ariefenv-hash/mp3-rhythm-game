@@ -1,8 +1,8 @@
 /**
  * 第 r54 轮浏览器验收：真 Chrome + Playwright。
- * 覆盖批量导入（多文件 / 文件夹）、曲库切换搜索排序删除、持久化、
+ * 覆盖批量导入（多文件 / 文件夹）、曲库切换搜索排序删除、持久化、图片主题取色、
  * 分析洞察、安卓标准结构（无 Top App Bar / 64dp Nav bar / 56dp FAB / 360dp Drawer）、
- * 响应式与零报错。证据输出 docs/verify-r54.json。
+ * 响应式与零报错。证据输出 docs/verify-r55.json。
  *
  * 用法：node scripts/verify-browser.mjs [baseUrl]
  */
@@ -41,6 +41,10 @@ makeWav(path.join(AUDIO_DIR, 'Blue-Track.wav'), 9, 330, 31);
 makeWav(path.join(AUDIO_DIR, '夜航西飞.wav'), 7, 440, 97);
 makeWav(path.join(AUDIO_DIR, 'folder-A.wav'), 8, 262, 11);
 makeWav(path.join(AUDIO_DIR, 'folder-B.wav'), 8, 392, 53);
+const FOLDER_DIR = path.join(AUDIO_DIR, 'folder');
+fs.mkdirSync(FOLDER_DIR, {recursive: true});
+fs.copyFileSync(path.join(AUDIO_DIR, 'folder-A.wav'), path.join(FOLDER_DIR, 'folder-A.wav'));
+fs.copyFileSync(path.join(AUDIO_DIR, 'folder-B.wav'), path.join(FOLDER_DIR, 'folder-B.wav'));
 
 const checks = [];
 const ck = (name, ok, detail = '') => {
@@ -156,7 +160,7 @@ try {
   await page.locator('[data-nav="library"]').click();
   await page.waitForTimeout(200);
   // webkitdirectory 输入必须传目录路径（Chromium 约束），用专用目录模拟整个文件夹导入
-  await page.locator('[data-testid="folder-input"]').setInputFiles('/tmp/r54-folder');
+  await page.locator('[data-testid="folder-input"]').setInputFiles(FOLDER_DIR);
   await page.waitForFunction(() => !document.body.innerText.includes('正在本机批量解析音频'), {timeout: 120000});
   await page.locator('[data-nav="library"]').click().catch(() => {});
   await page.waitForTimeout(400);
@@ -196,6 +200,65 @@ try {
     ck(`${w}×${h} 零横向溢出`, overflow <= 1, `overflow=${overflow}`);
   }
 
+  // —— 第 r55 轮：图片主题（AOSP 真源取色 → 整套 M3 色角色）——
+  await page.setViewportSize({width: 1440, height: 900});
+  if (await drawer.count()) {
+    await page.locator('[data-testid="library-drawer"] button[aria-label="关闭曲库"]').click();
+    await page.waitForTimeout(200);
+  }
+  await page.locator('[data-nav="settings"]').click();
+  await page.waitForTimeout(300);
+  ck('设置内有图片主题区', await page.locator('[data-testid="image-theme-section"]').count() === 1);
+  const defaultAccent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
+  ck('默认主题为琥珀色基线', defaultAccent.toLowerCase() === '#e8a849', defaultAccent);
+
+  const imgPath = path.join(ROOT, 'src/assets/images/morning_etude_cover_1798730932158.jpg');
+  await page.locator('[data-testid="theme-image-input"]').setInputFiles({
+    name: 'palette.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(imgPath),
+  });
+  await page.waitForFunction(() => document.querySelectorAll('[data-seed]').length > 0, {timeout: 30000});
+  const seeds = await page.locator('[data-seed]').count();
+  ck('上传图片后生成本机候选主色', seeds >= 1, `seeds=${seeds}`);
+  const themedAccent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
+  ck('整套主题色已重新注入', themedAccent !== '' && themedAccent.toLowerCase() !== defaultAccent.toLowerCase(),
+    `${defaultAccent} → ${themedAccent}`);
+  const themedVars = await page.evaluate(() => {
+    const s = getComputedStyle(document.documentElement);
+    return ['--c-stage','--c-surface','--c-accent','--c-ivory','--c-teal'].map(k => s.getPropertyValue(k).trim());
+  });
+  ck('五支色角色同时切换', themedVars.every(Boolean) && themedVars[0] !== '#111317', themedVars.join(' / '));
+  ck('背景层切换为上传图并带模糊',
+    await page.locator('[data-testid="theme-backdrop-img"]').count() === 1 &&
+    (await page.locator('[data-testid="theme-backdrop-img"]').getAttribute('style') ?? '').includes('blur'));
+  ck('图片主题下仍无浏览器原生 range', await page.locator('input[type=range]').count() === 0);
+  const seedTexts = await page.locator('[data-seed]').evaluateAll((els) => els.map(e => e.getAttribute('data-seed')));
+  if (seeds >= 2) {
+    await page.locator('[data-seed]').nth(1).click();
+    await page.waitForTimeout(300);
+    const second = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
+    ck('切换候选主色即重算整套取色', second !== themedAccent, `${themedAccent} → ${second}`);
+  } else {
+    ck('切换候选主色即重算整套取色（单候选跳过）', true, '仅 1 个候选，属 AOSP Score 去重结果');
+  }
+
+  const savedSeed = await page.locator('[data-seed][aria-pressed="true"]').first().getAttribute('data-seed');
+  await page.reload({waitUntil: 'networkidle'});
+  await page.waitForTimeout(1200);
+  const restoredAccent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
+  ck('刷新后图片主题持久化恢复', restoredAccent.toLowerCase() !== '#e8a849', `${restoredAccent} (seed ${savedSeed})`);
+  await page.locator('[data-nav="settings"]').click();
+  await page.waitForTimeout(300);
+  await page.locator('[data-testid="theme-reset"]').click();
+  await page.waitForTimeout(300);
+  const resetAccent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
+  ck('恢复默认琥珀主题', resetAccent.toLowerCase() === '#e8a849', resetAccent);
+  ck('恢复后背景回到建筑摄影', await page.locator('[data-testid="theme-backdrop-img"]').count() === 0);
+
   ck('零 pageerror / console error', errors.length === 0, errors.join(' | ').slice(0, 240));
   const hardFails = failed.filter((f) => !/fonts\.(googleapis|gstatic)\.com/.test(f));
   ck('零请求失败（字体外链除外）', hardFails.length === 0, hardFails.join(' | ').slice(0, 240));
@@ -213,8 +276,8 @@ try {
     checks,
   };
   fs.mkdirSync(path.join(ROOT, 'docs'), {recursive: true});
-  fs.writeFileSync(path.join(ROOT, 'docs/verify-r54.json'), JSON.stringify(out, null, 2));
-  console.log(`\nMP3 节奏关卡 · r54 验证 ${out.passed}/${out.total} ${out.failed ? 'FAILED' : 'PASSED'}`);
+  fs.writeFileSync(path.join(ROOT, 'docs/verify-r55.json'), JSON.stringify(out, null, 2));
+  console.log(`\nMP3 节奏关卡 · r55 验证 ${out.passed}/${out.total} ${out.failed ? 'FAILED' : 'PASSED'}`);
   await browser.close();
   if (out.failed) process.exit(1);
 }

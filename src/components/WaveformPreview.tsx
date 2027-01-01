@@ -1,3 +1,4 @@
+import {currentPalette} from '../theme/palette';
 import React, {useEffect, useRef} from 'react';
 
 interface WaveformPreviewProps {
@@ -42,7 +43,7 @@ export const WaveformPreview: React.FC<WaveformPreviewProps> = ({
       const x = i * step + (step - barW) * 0.5;
       const frac = i / count;
       ctx.fillStyle =
-        frac <= progress ? '#e8a849' : 'rgba(243, 240, 232, 0.22)';
+        frac <= progress ? currentPalette().accent : 'rgba(243, 240, 232, 0.22)';
       ctx.beginPath();
       ctx.roundRect(x, midY - barH * 0.5, barW, barH, 1.5);
       ctx.fill();

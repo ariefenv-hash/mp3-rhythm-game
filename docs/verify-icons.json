@@ -1,0 +1,207 @@
+{
+  "at": "2027-01-01T12:58:00.145Z",
+  "total": 40,
+  "failed": 0,
+  "checks": [
+    {
+      "n": "SVG 主源 icon.svg",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "SVG 主源 icon-maskable.svg",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "SVG 主源 icon-round.svg",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "SVG 主源 icon-foreground.svg",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "SVG 主源 icon-monochrome.svg",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "主源含四轨与判定线",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "monochrome 层为纯白图形",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "PWA PNG pwa-192x192.png 192px",
+      "ok": true,
+      "d": "[192,192]"
+    },
+    {
+      "n": "PWA PNG pwa-512x512.png 512px",
+      "ok": true,
+      "d": "[512,512]"
+    },
+    {
+      "n": "PWA PNG pwa-maskable-512x512.png 512px",
+      "ok": true,
+      "d": "[512,512]"
+    },
+    {
+      "n": "PWA PNG apple-touch-icon.png 180px",
+      "ok": true,
+      "d": "[180,180]"
+    },
+    {
+      "n": "APK mdpi ic_launcher.png 48px",
+      "ok": true,
+      "d": "[48,48]"
+    },
+    {
+      "n": "APK mdpi ic_launcher_round.png 48px",
+      "ok": true,
+      "d": "[48,48]"
+    },
+    {
+      "n": "APK mdpi ic_launcher_foreground.png 108px",
+      "ok": true,
+      "d": "[108,108]"
+    },
+    {
+      "n": "APK mdpi ic_launcher_monochrome.png 108px",
+      "ok": true,
+      "d": "[108,108]"
+    },
+    {
+      "n": "APK hdpi ic_launcher.png 72px",
+      "ok": true,
+      "d": "[72,72]"
+    },
+    {
+      "n": "APK hdpi ic_launcher_round.png 72px",
+      "ok": true,
+      "d": "[72,72]"
+    },
+    {
+      "n": "APK hdpi ic_launcher_foreground.png 162px",
+      "ok": true,
+      "d": "[162,162]"
+    },
+    {
+      "n": "APK hdpi ic_launcher_monochrome.png 162px",
+      "ok": true,
+      "d": "[162,162]"
+    },
+    {
+      "n": "APK xhdpi ic_launcher.png 96px",
+      "ok": true,
+      "d": "[96,96]"
+    },
+    {
+      "n": "APK xhdpi ic_launcher_round.png 96px",
+      "ok": true,
+      "d": "[96,96]"
+    },
+    {
+      "n": "APK xhdpi ic_launcher_foreground.png 216px",
+      "ok": true,
+      "d": "[216,216]"
+    },
+    {
+      "n": "APK xhdpi ic_launcher_monochrome.png 216px",
+      "ok": true,
+      "d": "[216,216]"
+    },
+    {
+      "n": "APK xxhdpi ic_launcher.png 144px",
+      "ok": true,
+      "d": "[144,144]"
+    },
+    {
+      "n": "APK xxhdpi ic_launcher_round.png 144px",
+      "ok": true,
+      "d": "[144,144]"
+    },
+    {
+      "n": "APK xxhdpi ic_launcher_foreground.png 324px",
+      "ok": true,
+      "d": "[324,324]"
+    },
+    {
+      "n": "APK xxhdpi ic_launcher_monochrome.png 324px",
+      "ok": true,
+      "d": "[324,324]"
+    },
+    {
+      "n": "APK xxxhdpi ic_launcher.png 192px",
+      "ok": true,
+      "d": "[192,192]"
+    },
+    {
+      "n": "APK xxxhdpi ic_launcher_round.png 192px",
+      "ok": true,
+      "d": "[192,192]"
+    },
+    {
+      "n": "APK xxxhdpi ic_launcher_foreground.png 432px",
+      "ok": true,
+      "d": "[432,432]"
+    },
+    {
+      "n": "APK xxxhdpi ic_launcher_monochrome.png 432px",
+      "ok": true,
+      "d": "[432,432]"
+    },
+    {
+      "n": "adaptive ic_launcher.xml 三层齐备",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "adaptive ic_launcher_round.xml 三层齐备",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "背景色与主题同值",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "colors.xml 与 Web 主色同值",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "启动主题不再引用模板 splash",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "SplashScreen 图标指向统一前景",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "Capacitor 配置",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "APK 资源零 splash 残留",
+      "ok": true,
+      "d": ""
+    },
+    {
+      "n": "APK 资源零模板矢量前景残留",
+      "ok": true,
+      "d": ""
+    }
+  ]
+}

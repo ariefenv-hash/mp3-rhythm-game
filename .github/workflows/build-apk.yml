@@ -1,0 +1,112 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Ensure Android SDK 35
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Drop-in self check
+        run: node src/drop-in/verify.mjs
+
+      - name: Icon / APK wiring audit
+        run: node scripts/verify-icons.mjs --check --json
+
+      - name: Build web assets for WebView (relative base)
+        run: VITE_BASE_PATH=./ npm run build
+
+      - name: Relative path adaptation (PWA in APK)
+        run: node scripts/adapt-apk.mjs
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: No drift in tracked native files
+        run: git diff --exit-code -- android/app/src/main/res android/app/src/main/AndroidManifest.xml capacitor.config.json
+
+      - name: Verify web assets copied into APK source
+        run: |
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/manifest.webmanifest
+          test -f android/app/src/main/assets/public/registerSW.js
+          grep -q 'navigator.serviceWorker.register' android/app/src/main/assets/public/registerSW.js
+          grep -q '"start_url": "./"' android/app/src/main/assets/public/manifest.webmanifest
+          ! grep -q '"/assets/' android/app/src/main/assets/public/index.html
+          ! grep -q '/mp3-rhythm-game/' android/app/src/main/assets/public/index.html
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: |
+          set +e
+          bash ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            grep -E 'error:|FAILURE:|What went wrong|Caused by:|Execution failed|Could not|> Task .*FAILED' /tmp/gradle.log \
+              | head -25 | while IFS= read -r line; do echo "::error::${line:0:400}"; done
+          fi
+          exit "$rc"
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-gradle-log
+          path: /tmp/gradle.log
+
+      - name: Verify unified icons packaged in APK
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" > /tmp/apk-list.txt
+          test "$(grep -c 'ic_launcher' /tmp/apk-list.txt)" -ge 20
+          grep -q 'ic_launcher_foreground' /tmp/apk-list.txt
+          grep -q 'ic_launcher_round' /tmp/apk-list.txt
+          grep -q 'ic_launcher_monochrome' /tmp/apk-list.txt
+          ! grep -qi 'res/drawable.*splash\.png' /tmp/apk-list.txt
+          for X in $(unzip -Z1 "$APK" | grep 'mipmap-anydpi.*\.xml' || true); do
+            unzip -p "$APK" "$X" > /tmp/one-launcher.xml
+            python3 -c "d=open('/tmp/one-launcher.xml','rb').read().replace(b'\x00',b''); assert b'monochrome' in d, 'themed icon 未声明 monochrome'"
+          done
+          unzip -l "$APK" | grep -q 'assets/public/index.html'
+          echo "APK 图标与 Web 资产已入包：$(grep -c 'ic_launcher' /tmp/apk-list.txt) 条图标资源"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp3-rhythm-game-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

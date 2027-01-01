@@ -1,0 +1,14 @@
+{
+  "appId": "com.ariefenv.mp3rhythm",
+  "appName": "节奏关卡",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "buildOptions": { "keystorePath": null },
+    "backgroundColor": "#111317"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}

@@ -1,11 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Minus, Play, Plus, RotateCcw, Square, X} from '../drop-in-icons';
 import {AospExpressiveSlider} from '../drop-in/components/AospExpressiveSlider';
-import {sliderBridge} from '../theme/expressiveBridge';
+import {sliderBridge, sliderBridgeFor} from '../theme/expressiveBridge';
 import {clampOffsetMs} from '../lib/storage';
 import {studioSfx} from '../audio/sfx';
 
 interface CalibrationModalProps {
+  accentHex?: string;
   open: boolean;
   offsetMs: number;
   volume: number;
@@ -24,6 +25,7 @@ function calcMedian(values: number[]): number {
 }
 
 export const CalibrationModal: React.FC<CalibrationModalProps> = ({
+  accentHex,
   open,
   offsetMs,
   volume,
@@ -166,20 +168,20 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
       aria-modal="true"
       aria-labelledby="calibration-title"
     >
-      <div className="micro-enter w-full max-w-lg rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
+      <div className="micro-enter w-full max-w-lg rounded-2xl border border-hairline bg-[var(--c-surface)] p-6 text-[var(--c-ivory)]">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="calibration-title" className="font-display text-lg font-semibold tracking-tight">
               音画偏移校准
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#9e9a90]">
+            <p className="mt-1 text-xs leading-relaxed text-[var(--c-muted)]">
               蓝牙耳机或自由速度乐曲出现音画不同步时，可在 −150～+150 ms 间微调。
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--c-muted)] transition-colors hover:bg-[var(--c-selected)] hover:text-[var(--c-ivory)]"
             aria-label="关闭校准"
           >
             <X className="h-4 w-4" />
@@ -187,18 +189,18 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
         </div>
 
         {/* Offset readout & slider */}
-        <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] p-5">
+        <div className="mt-6 rounded-xl border border-hairline bg-[var(--c-inset)] p-5">
           <div className="flex items-baseline justify-between gap-4">
-            <span className="text-xs text-[#9e9a90]">当前偏移量</span>
-            <span className="font-mono text-2xl font-semibold tabular-nums text-[#e8a849]">
+            <span className="text-xs text-[var(--c-muted)]">当前偏移量</span>
+            <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--c-accent)]">
               {offsetMs > 0 ? `+${offsetMs}` : offsetMs}
-              <span className="ml-1 text-xs font-normal text-[#9e9a90]">ms</span>
+              <span className="ml-1 text-xs font-normal text-[var(--c-muted)]">ms</span>
             </span>
           </div>
 
           <div className="mt-4">
             <AospExpressiveSlider
-              {...sliderBridge}
+              {...(accentHex ? sliderBridgeFor(accentHex) : sliderBridge)}
               label="音画偏移毫秒数"
               value={offsetMs}
               min={-150}
@@ -208,7 +210,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
               formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)} ms`}
               onChange={(v) => onChangeOffset(clampOffsetMs(v))}
             />
-            <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[#9e9a90]">
+            <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[var(--c-muted)]">
               <span>−150 ms</span>
               <span>0 ms</span>
               <span>+150 ms</span>
@@ -222,7 +224,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   key={delta}
                   type="button"
                   onClick={() => onChangeOffset(clampOffsetMs(offsetMs + delta))}
-                  className="micro-press micro-focus inline-flex h-8 items-center gap-1 rounded-md border border-hairline bg-[#1b1f27] px-2.5 font-mono text-xs tabular-nums text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                  className="micro-press micro-focus inline-flex h-8 items-center gap-1 rounded-md border border-hairline bg-[var(--c-raised)] px-2.5 font-mono text-xs tabular-nums text-[var(--c-ivory)] transition-colors hover:border-[var(--c-accent)] hover:text-[var(--c-accent)]"
                 >
                   {delta < 0 ? <Minus className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
                   {Math.abs(delta)}
@@ -232,23 +234,23 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
             <button
               type="button"
               onClick={() => onChangeOffset(0)}
-              className="micro-press micro-focus inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
+              className="micro-press micro-focus inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--c-muted)] transition-colors hover:bg-[var(--c-selected)] hover:text-[var(--c-ivory)]"
             >
               <RotateCcw className="h-3 w-3" />
               <span>归零</span>
             </button>
           </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-[#9e9a90]">
+          <p className="mt-3 text-[11px] leading-relaxed text-[var(--c-muted)]">
             若击打总显示「偏慢」，请向右增大正值；若总显示「偏快」，请向左调至负值。
           </p>
         </div>
 
         {/* Interactive Tap Calibration Metronome */}
-        <div className="mt-5 rounded-xl border border-hairline bg-[#12151a] p-5">
+        <div className="mt-5 rounded-xl border border-hairline bg-[var(--c-inset)] p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-medium text-[#f3f0e8]">听拍点击校准</h3>
-              <p className="mt-0.5 text-xs text-[#9e9a90]">
+              <h3 className="text-sm font-medium text-[var(--c-ivory)]">听拍点击校准</h3>
+              <p className="mt-0.5 text-xs text-[var(--c-muted)]">
                 跟随 120 BPM 节拍器按空格 / D / F / J / K 或轻点下方按钮 {TARGET_TAPS} 次
               </p>
             </div>
@@ -256,7 +258,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={startMetronome}
-                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#e8a849] bg-[#252a35] px-3 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a] whitespace-nowrap"
+                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--c-accent)] bg-[var(--c-selected)] px-3 text-xs font-medium text-[var(--c-accent)] transition-colors hover:bg-[var(--c-track)] whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>开始测拍</span>
@@ -265,7 +267,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={stopMetronome}
-                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-[#252a35] px-3 text-xs font-medium text-[#f3f0e8] transition-colors hover:bg-[#252a35] whitespace-nowrap"
+                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-[var(--c-selected)] px-3 text-xs font-medium text-[var(--c-ivory)] transition-colors hover:bg-[var(--c-selected)] whitespace-nowrap"
               >
                 <Square className="h-3 w-3" />
                 <span>停止</span>
@@ -283,15 +285,15 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                     className={`h-3 w-8 rounded-full transition-all duration-100 ${
                       active
                         ? b === 0
-                          ? 'bg-[#e8a849] scale-y-125'
-                          : 'bg-[#5da9b4] scale-y-125'
-                        : 'bg-[#252a35]'
+                          ? 'bg-[var(--c-accent)] scale-y-125'
+                          : 'bg-[var(--c-teal)] scale-y-125'
+                        : 'bg-[var(--c-selected)]'
                     }`}
                   />
                 );
               })}
             </div>
-            <span className="font-mono text-xs tabular-nums text-[#9e9a90]">
+            <span className="font-mono text-xs tabular-nums text-[var(--c-muted)]">
               {tapDeltas.length} / {TARGET_TAPS} 次
             </span>
           </div>
@@ -303,17 +305,17 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                 e.preventDefault();
                 handleTap();
               }}
-              className="micro-press micro-focus mt-4 flex h-14 w-full items-center justify-center rounded-lg border border-[#e8a849] bg-[#252a35] text-sm font-semibold text-[#e8a849] transition-transform active:scale-[0.98]"
+              className="micro-press micro-focus mt-4 flex h-14 w-full items-center justify-center rounded-lg border border-[var(--c-accent)] bg-[var(--c-selected)] text-sm font-semibold text-[var(--c-accent)] transition-transform active:scale-[0.98]"
             >
               听声轻点这里（或按任意轨道键）
             </button>
           )}
 
           {suggestedOffset !== null && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#5da9b4]/35 bg-[#5da9b4]/10 px-3.5 py-2.5">
-              <div className="text-xs text-[#d6edf0]">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-35 bg-teal-10 px-3.5 py-2.5">
+              <div className="text-xs text-[var(--c-teal-soft)]">
                 测得中位偏移：
-                <span className="ml-1 font-mono font-semibold tabular-nums text-[#f3f0e8]">
+                <span className="ml-1 font-mono font-semibold tabular-nums text-[var(--c-ivory)]">
                   {suggestedOffset > 0 ? `+${suggestedOffset}` : suggestedOffset} ms
                 </span>
               </div>
@@ -323,7 +325,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   onChangeOffset(suggestedOffset);
                   setSuggestedOffset(null);
                 }}
-                className="micro-press micro-focus rounded-md bg-[#e8a849] px-3 py-1.5 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+                className="micro-press micro-focus rounded-md bg-[var(--c-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--c-stage)] transition-colors hover:bg-[var(--c-accent)]"
               >
                 应用此数值
               </button>
@@ -335,7 +337,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="micro-press micro-focus rounded-lg bg-[#e8a849] px-5 py-2.5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+            className="micro-press micro-focus rounded-lg bg-[var(--c-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--c-stage)] transition-colors hover:bg-[var(--c-accent)]"
           >
             完成
           </button>

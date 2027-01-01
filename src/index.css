@@ -9,24 +9,76 @@
   --font-sans: "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-stage: #111317;
-  --color-surface: #181b22;
-  --color-surface-raised: #20242d;
-  --color-ivory: #f3f0e8;
-  --color-ivory-muted: #9e9a90;
-  --color-amber-accent: #e8a849;
-  --color-hairline: #2b303a;
-  --color-teal-accent: #5da9b4;
-  --color-danger: #d96b6b;
+  --color-stage: var(--c-stage);
+  --color-surface: var(--c-surface);
+  --color-surface-raised: var(--c-raised);
+  --color-ivory: var(--c-ivory);
+  --color-ivory-muted: var(--c-muted);
+  --color-amber-accent: var(--c-accent);
+  --color-hairline: var(--c-hairline);
+  --color-teal-accent: var(--c-teal);
+  --color-danger: var(--c-danger);
 }
+
+/* ============================================================
+   第 r55 轮：可替换主题色基线。
+   默认值 = 原琥珀深色扁平主题逐字取值（零视觉回归）；
+   「图片主题」由 AOSP QuantizerWsmeans + Score.java 取种后
+   经 buildM3Theme('fidelity', dark) 生成整套 M3 色角色覆盖这些变量，
+   PWA 与 APK 共用同一份 CSS 变量注入逻辑。
+   ============================================================ */
+:root {
+  --c-stage: #111317;
+  --c-surface: #181b22;
+  --c-raised: #20242d;
+  --c-selected: #252a35;
+  --c-inset: #12151a;
+  --c-preview: #14171c;
+  --c-drawer: #1c2028;
+  --c-accent: #e8a849;
+  --c-on-accent: #111317;
+  --c-accent-bright: #f5ce80;
+  --c-accent-warm: #f2c472;
+  --c-teal: #5da9b4;
+  --c-teal-bright: #91cfd8;
+  --c-teal-soft: #7fc2cc;
+  --c-ivory: #f3f0e8;
+  --c-muted: #9e9a90;
+  --c-ivory-dim: #d6d2c8;
+  --c-ivory-soft: #c9c4b9;
+  --c-danger: #d96b6b;
+  --c-danger-soft: #f0c7c7;
+  --c-danger-light: #e58585;
+  --c-hairline: #2b303a;
+  --c-placeholder: #6f7380;
+  --c-handle: #3a404b;
+  --c-track: #2c303a;
+  --c-neutral-chip: #7f8794;
+  --c-disabled: #6e727a;
+  --bg-blur: 0px;
+  --bg-dim: 0.88;
+}
+
+/* 变量 + 透明度：Tailwind 任意值 opacity 修饰符无法可靠处理 var()，改用显式 color-mix */
+.bg-stage-88 { background-color: color-mix(in srgb, var(--c-stage) 88%, transparent); }
+.bg-stage-82 { background-color: color-mix(in srgb, var(--c-stage) 82%, transparent); }
+.bg-stage-90 { background-color: color-mix(in srgb, var(--c-stage) 90%, transparent); }
+.bg-stage-40 { background-color: color-mix(in srgb, var(--c-stage) 40%, transparent); }
+.bg-preview-90 { background-color: color-mix(in srgb, var(--c-preview) 90%, transparent); }
+.bg-danger-10 { background-color: color-mix(in srgb, var(--c-danger) 10%, transparent); }
+.border-danger-40 { border-color: color-mix(in srgb, var(--c-danger) 40%, transparent); }
+.border-danger-35 { border-color: color-mix(in srgb, var(--c-danger) 35%, transparent); }
+.bg-teal-10 { background-color: color-mix(in srgb, var(--c-teal) 10%, transparent); }
+.border-teal-35 { border-color: color-mix(in srgb, var(--c-teal) 35%, transparent); }
+.bg-teal-75 { background-color: color-mix(in srgb, var(--c-teal) 75%, transparent); }
 
 @layer base {
   html,
   body,
   #root {
     min-height: 100%;
-    background-color: #111317;
-    color: #f3f0e8;
+    background-color: var(--c-stage);
+    color: var(--c-ivory);
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;

@@ -16,6 +16,7 @@ import {
   type RankGrade,
 } from '../types/game';
 import {studioSfx} from '../audio/sfx';
+import {currentPalette, getJudgmentColors, getLaneColors} from '../theme/palette';
 
 export interface PlaySessionOutcome extends Omit<PlayResult, 'isNewBest' | 'previousBestScore'> {}
 
@@ -55,12 +56,8 @@ interface FloatingFeedback {
   createdAt: number;
 }
 
-const LANE_COLORS: readonly {main: string; bright: string; rgb: string}[] = [
-  {main: '#e8a849', bright: '#f5ce80', rgb: '232,168,73'},
-  {main: '#5da9b4', bright: '#91cfd8', rgb: '93,169,180'},
-  {main: '#5da9b4', bright: '#91cfd8', rgb: '93,169,180'},
-  {main: '#e8a849', bright: '#f5ce80', rgb: '232,168,73'},
-];
+// 第 r55 轮：四轨色由当前调色板派生，图片主题切换后下一帧即生效
+let LANE_COLORS = getLaneColors();
 
 // 画布字体常量：避免每帧拼接字符串；显示体与 CSS 三角色保持一致
 const FONT_KEYCAP = (compact: boolean) => `600 ${compact ? 13 : 12}px "JetBrains Mono", monospace`;
@@ -69,12 +66,24 @@ const FONT_JUDGE_SUB = '500 11px "Noto Sans SC", sans-serif';
 const FONT_JUDGE_LABEL = '700 22px "Fraunces", "Noto Serif SC", serif';
 const FONT_JUDGE_HINT = '500 11px "JetBrains Mono", monospace';
 
-const JUDGMENT_LABEL: Record<JudgmentType, {text: string; color: string}> = {
+let JUDGMENT_LABEL: Record<JudgmentType, {text: string; color: string}> = {
   perfect: {text: '完美', color: '#f5ce80'},
   great: {text: '精准', color: '#7fc2cc'},
   good: {text: '良好', color: '#c9c4b9'},
   miss: {text: '失误', color: '#d96b6b'},
 };
+
+/** 主题注入后同步 Canvas 用色（render 期执行，rAF 下一帧即取到新值）。 */
+function syncCanvasPalette(): void {
+  LANE_COLORS = getLaneColors();
+  const c = getJudgmentColors();
+  JUDGMENT_LABEL = {
+    perfect: {text: '完美', color: c.perfect},
+    great: {text: '精准', color: c.great},
+    good: {text: '良好', color: c.good},
+    miss: {text: '失误', color: c.miss},
+  };
+}
 
 const JUDGMENT_SCORE: Record<JudgmentType, number> = {
   perfect: 300,
@@ -149,6 +158,8 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
   onHudUpdate,
   onFinish,
 }) => {
+  syncCanvasPalette();
+  const P = currentPalette();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -413,7 +424,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         bursts.push({
           lane,
           time: performance.now(),
-          color: type === 'perfect' ? '#f5ce80' : LANE_COLORS[lane].bright,
+          color: type === 'perfect' ? P.accentBright : LANE_COLORS[lane].bright,
           intensity: type === 'perfect' ? 1.0 : type === 'great' ? 0.78 : 0.55,
         });
         if (settingsRef.current.sfxEnabled) {
@@ -549,7 +560,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
             feedback = {
               text: '提前松开',
               subText: '',
-              color: '#d96b6b',
+              color: P.danger,
               createdAt: performance.now(),
             };
             if (hp <= 0) {
@@ -809,7 +820,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
       }
 
       // Judgment line：扁平主色，无提亮高光
-      ctx2d.fillStyle = '#e8a849';
+      ctx2d.fillStyle = P.accent;
       ctx2d.fillRect(highwayX, judgeY - 1.5, highwayW, 3);
 
       // 按下时该轨判定线局部压实：纯色短段 + 上方小刻度，给出「按到线」的即时反馈
@@ -920,7 +931,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
             ctx2d.globalAlpha = isBroken ? 0.38 : fadeTop;
 
             drawRoundedRect(ctx2d, lx, drawY - noteH * 0.5, noteW, noteH, 5);
-            ctx2d.fillStyle = isBroken ? '#6e727a' : color.main;
+            ctx2d.fillStyle = isBroken ? P.disabled : color.main;
             ctx2d.fill();
 
             // Crisp specular top highlight strip for fast readability at 60fps
@@ -930,7 +941,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
 
             // Tiny center tick distinguishing tap vs hold notes (non-hue-only cue)
             if (n.duration > 0) {
-              ctx2d.fillStyle = '#111317';
+              ctx2d.fillStyle = P.stage;
               ctx2d.beginPath();
               ctx2d.arc(lx + noteW * 0.5, drawY + 1, 2.3, 0, Math.PI * 2);
               ctx2d.fill();
@@ -992,7 +1003,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
           if (combo >= 2) {
             ctx2d.font = FONT_JUDGE_BIG;
             // 整十连击的短暂里程碑提示（纯色，非渐变/发光）
-            ctx2d.fillStyle = combo >= 10 && combo % 10 === 0 ? '#e8a849' : '#f3f0e8';
+            ctx2d.fillStyle = combo >= 10 && combo % 10 === 0 ? P.accent : P.ivory;
             ctx2d.fillText(String(combo), 0, -44);
             ctx2d.font = FONT_JUDGE_SUB;
             ctx2d.fillStyle = 'rgba(243, 240, 232, 0.58)';

@@ -224,3 +224,43 @@ A/B 交替实测确认微交互对首屏与导入耗时的影响落在环境噪�
 - `docs/shot-lobby-desktop.png`（曲库抽屉打开）、`docs/shot-lobby-mobile.png`、`docs/shot-settings.png`。
 - **被改动板块全量核查 · 滑块手柄**：设置抽屉与校准弹窗仍全部走实验田 `AospExpressiveSlider`，源码中 `type="range"` 出现 0 次；真浏览器 DOM 实测 `input[type=range]` = 0，两个竖柄为 **4px 宽 × 32px 高**（`compact` + `size="xs"` 真值：4dp 手柄 / 32dp 高 / 6dp 断隙 / 4dp stop indicator），非浏览器默认圆点。
 - `npm run verify`（tsc + drop-in 自检）、`npm run verify:browser`、`npm run build` 与 CI `Static audit (r54)` 7 项静态断言同轮全绿。
+
+## 第 r55 轮：图片主题色 · APK · 统一图标
+
+### 1. 新增一套主题色：上传图片自动分析
+
+把实验田/color-notes 同口径的 AOSP 真源取色接进本仓，直接消费 `src/drop-in/aosp/dynamicColor.ts` 已移植的实现：
+
+```
+图片 → 64px 本机 canvas 降采样 → quantizeWsmeans (QuantizerWsmeans.java)
+     → scoreWallpaperColors (Score.java) 得最多 4 个候选种子
+     → buildM3Theme(seed, 'fidelity', dark) 生成整套 M3 色角色
+     → 27 个 --c-* CSS 变量 + AppPalette 同时注入 DOM / Canvas / 实验田组件桥
+```
+
+- 默认仍是原琥珀深色扁平主题（`:root` 逐字取值），**零视觉回归**；图片主题覆盖后可一键恢复。
+- 全站硬编码色已改为 CSS 变量；Canvas 四轨色、判定色、波形、滑块/开关的 accent、涟漪色、`meta[theme-color]` 全部跟随。
+- 上传图可作背景（模糊 0–60px、压暗 0–90% 可调），正文卡片仍不透明以保证可读性。
+- 种子 / 候选 / 参数 / 背景 Blob 存本机 IndexedDB `rhythm_theme_v1`，刷新自动恢复；图片绝不上传。
+- 控件在「设置 → 图片主题色」：上传、候选主色卡、两个实验田竖柄滑块、恢复默认。PWA 与 APK 共用同一份注入逻辑。
+
+### 2. CI 生成 APK
+
+`.github/workflows/build-apk.yml`（与 Pages 部署解耦）：`npm ci` → `lint` → drop-in / 图标自检 → `VITE_BASE_PATH=./ vite build` → `adapt-apk.mjs`（相对路径化 manifest / index.html / registerSW.js / bundle 背景图）→ `npx cap sync android` → 无漂移检查 → `setup-java 21` + `setup-android` 下 `gradlew assembleDebug` → 校验 APK 内图标与 Web 资产 → 上传 artifact `mp3-rhythm-game-debug-apk`。到 Actions 最新一次 `Build APK` 的 Artifacts 下载即可。
+
+`capacitor.config.json`：`appId=com.ariefenv.mp3rhythm`、`webDir=dist`；`android/` 工程入库，`assets/public` 等生成物由 `android/.gitignore` 排除。
+
+### 3. 图标优化：PWA 与 APK 通用
+
+`scripts/gen-icons.mjs` 一处定义几何，产出 5 份 SVG 主源 + 4 张 PWA PNG + 20 张各密度 APK PNG + 2 份 adaptive XML + 背景色；`scripts/verify-icons.mjs --check` 为纯 Node 静态门禁（40 项）。
+
+- 新主源：四轨 + 判定线 + 四枚错位音符 + 接收点，内容统一 `scale(.82)` 收进 maskable 中心安全区；无渐变、与站内扁平主题同色。
+- PWA：`any` / `maskable` / `apple-touch-icon` 全部由主源渲染。
+- APK：legacy + round + adaptive foreground（108dp 画布）+ **Android 13+ monochrome 主题图标**；`mipmap-anydpi-v26` 两份 XML 均声明 `<monochrome>`。
+- 清掉 Capacitor 模板蓝色 X 启动图全套与模板矢量前景；`styles.xml` 的启动主题改指 `@color/ic_launcher_background` 与统一前景；`colors.xml` 与 Web 主色同值。
+
+### 4. 验收
+
+`tsc` 0 · drop-in 自检全绿 · 图标自检 **40/40** · 真 Chrome 153 + Playwright **45/45**（含上传图片取色、4 候选、五支色角色切换、候选重算、刷新持久化、恢复默认、图片主题下仍无原生 range、三档视口零溢出、零报错）· `cap sync` 无漂移。证据 `docs/verify-r55.json`、`docs/verify-icons.json`。
+
+如实留口：M3 `error` 色角色未由 `buildM3Theme` 导出，图片主题下 danger 系列沿用既有常量；本沙盒无 Android SDK / JDK 21，Gradle 出包由 CI 侧执行，本地只验证到产物与接线。

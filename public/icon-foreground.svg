@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Android adaptive foreground（108dp 画布，透明底） -->
+  <g transform="translate(256 256) scale(0.62) translate(-256 -256)">
+    <g stroke="#ffffff" stroke-opacity="0.11" stroke-width="2">
+      <line x1="168" y1="92" x2="168" y2="420"/>
+      <line x1="256" y1="92" x2="256" y2="420"/>
+      <line x1="344" y1="92" x2="344" y2="420"/>
+    </g>
+    <line x1="92" y1="360" x2="420" y2="360" stroke="#e8a849" stroke-width="6" stroke-linecap="round"/>
+    <rect x="98" y="262" width="64" height="28" rx="8" fill="#e8a849"/>
+    <rect x="186" y="132" width="64" height="28" rx="8" fill="#5da9b4"/>
+    <rect x="274" y="196" width="64" height="28" rx="8" fill="#5da9b4"/>
+    <rect x="362" y="292" width="64" height="28" rx="8" fill="#f5ce80"/>
+    <g fill="#ffffff" fill-opacity="0.30">
+      <rect x="106" y="380" width="48" height="10" rx="5"/>
+      <rect x="194" y="380" width="48" height="10" rx="5"/>
+      <rect x="282" y="380" width="48" height="10" rx="5"/>
+    </g>
+    <rect x="370" y="380" width="48" height="10" rx="5" fill="#e8a849"/>
+  </g>
+</svg>

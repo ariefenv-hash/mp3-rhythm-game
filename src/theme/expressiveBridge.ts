@@ -30,3 +30,11 @@ export const sliderBridge = {
   accentHex: ACCENT_HEX,
   waveColor: hexToRgbaWave(ACCENT_HEX, 0.22),
 };
+
+/** 第 r55 轮：图片主题下按当前 accent 重算实验田组件参数（几何与 AOSP 取值不动）。 */
+export function sliderBridgeFor(accentHex: string) {
+  return {...sliderBridge, accentHex, waveColor: hexToRgbaWave(accentHex, 0.22)};
+}
+export function switchBridgeFor(accentHex: string) {
+  return {...switchBridge, accentHex, waveColor: hexToRgbaWave(accentHex, 0.22)};
+}
