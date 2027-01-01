@@ -425,7 +425,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openFilePicker}
-                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
+                  className="py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   <span className="sm:hidden">导入</span>
                   <span className="hidden sm:inline">导入音频</span>
@@ -433,7 +433,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowCalibration(true)}
-                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
+                  className="py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   <span className="sm:hidden">校准</span>
                   <span className="hidden sm:inline">音画校准</span>
@@ -441,7 +441,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
+                  className="py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
                 >
                   设置
                 </button>
@@ -636,7 +636,7 @@ export default function App() {
                       type="button"
                       onClick={startPlay}
                       disabled={!track || isInitializingBuiltIn}
-                      className="inline-flex h-full w-full items-center justify-center gap-2.5 px-6 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:cursor-not-allowed disabled:opacity-45"
+                      className="inline-flex h-12 w-full items-center justify-center gap-2.5 px-6 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       {isInitializingBuiltIn ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -657,7 +657,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={openFilePicker}
-                      className="inline-flex h-full items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                      className="inline-flex h-12 items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                     >
                       <Upload className="h-4 w-4 text-[#e8a849]" />
                       <span>导入 MP3</span>
@@ -683,7 +683,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowCalibration(true)}
-                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
+                        className="inline-flex items-center gap-1 py-2 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
                       >
                         <SlidersHorizontal className="h-3 w-3" />
                         <span>校准</span>
@@ -691,7 +691,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowSettings(true)}
-                        className="inline-flex items-center gap-1 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
+                        className="inline-flex items-center gap-1 py-2 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
                       >
                         <Settings className="h-3 w-3" />
                         <span>速度 {settings.scrollSpeed.toFixed(1)}x</span>
