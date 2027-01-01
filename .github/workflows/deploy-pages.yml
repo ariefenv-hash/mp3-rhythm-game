@@ -23,7 +23,14 @@ jobs:
       - name: Drop-in self check
         run: node src/drop-in/verify.mjs
       - name: Build
-        run: VITE_BASE_PATH=/mp3-rhythm-game/ npm run build
+        run: |
+          set +e
+          VITE_BASE_PATH=/mp3-rhythm-game/ npm run build > /tmp/build.log 2>&1
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            tail -60 /tmp/build.log | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit $rc
       - name: Subpath adaptation (deployment copy only)
         run: |
           python3 - <<'PY'
