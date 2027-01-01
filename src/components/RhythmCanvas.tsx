@@ -237,6 +237,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
     const timingErrorsMs: number[] = [];
     let feedback: FloatingFeedback | null = null;
     const bursts: HitBurst[] = [];
+    const holdProgressByLane: [number, number, number, number] = [0, 0, 0, 0];
 
     const lanePressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
     const laneFlash: [number, number, number, number] = [0, 0, 0, 0];
@@ -463,6 +464,11 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
       lanePressed[lane] = true;
       laneFlash[lane] = 1.0;
 
+      // 轻触震动：与「轻击反馈音效」同一开关，无该能力的浏览器静默跳过
+      if (!isPreview && settingsRef.current.sfxEnabled) {
+        (navigator as Navigator & {vibrate?: (ms: number) => boolean}).vibrate?.(8);
+      }
+
       if (isPreview || modeRef.current !== 'playing' || countdownRef.current > 0 || finishedRef.current) {
         return;
       }
@@ -662,6 +668,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
       // Active gameplay: update misses, active holds, and end-of-song check
       if (!isPreview && modeRef.current === 'playing' && countdownRef.current === 0 && !finishedRef.current) {
         const missAfterSec = JUDGMENT_WINDOWS_MS.good / 1000;
+        holdProgressByLane[0] = holdProgressByLane[1] = holdProgressByLane[2] = holdProgressByLane[3] = 0;
 
         for (let i = 0; i < notes.length; i++) {
           const n = notes[i];
@@ -675,6 +682,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
           } else if (n.state === 'holding') {
             const endT = n.time + n.duration;
             n.holdProgress = Math.max(0, Math.min(1, (judgeTime - n.time) / Math.max(0.05, n.duration)));
+            holdProgressByLane[n.lane] = n.holdProgress;
 
             // Tick points & subtle spark while holding
             if (judgeTime - n.lastHoldTickTime >= 0.12 && judgeTime < endT) {
@@ -804,6 +812,15 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
       ctx2d.fillStyle = '#e8a849';
       ctx2d.fillRect(highwayX, judgeY - 1.5, highwayW, 3);
 
+      // 按下时该轨判定线局部压实：纯色短段 + 上方小刻度，给出「按到线」的即时反馈
+      for (let l = 0; l < 4; l++) {
+        if (!lanePressed[l]) continue;
+        const lx = highwayX + l * laneW;
+        ctx2d.fillStyle = LANE_COLORS[l].bright;
+        ctx2d.fillRect(lx + 5, judgeY - 2.5, laneW - 10, 5);
+        ctx2d.fillRect(lx + laneW * 0.5 - 6, judgeY - 11, 12, 2);
+      }
+
       // Subtle receptor slots below judgment line
       const padH = isCompactMobile ? Math.max(58, viewH - judgeY - 18) : 48;
       for (let l = 0; l < 4; l++) {
@@ -811,9 +828,10 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         const padX = lx + 6;
         const padW = laneW - 12;
         const isDown = lanePressed[l] || (isPreview && laneFlash[l] > 0.25);
+        const padY = judgeY + 8 + (isDown ? 2 : 0);
         const rgb = LANE_COLORS[l].rgb;
 
-        drawRoundedRect(ctx2d, padX, judgeY + 8, padW, padH, 8);
+        drawRoundedRect(ctx2d, padX, padY, padW, padH, 8);
         ctx2d.fillStyle = isDown
           ? `rgba(${rgb}, 0.22)`
           : 'rgba(243, 240, 232, 0.035)';
@@ -829,7 +847,13 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         ctx2d.textAlign = 'center';
         ctx2d.textBaseline = 'middle';
         ctx2d.fillStyle = isDown ? LANE_COLORS[l].bright : 'rgba(243, 240, 232, 0.42)';
-        ctx2d.fillText(LANE_KEYS[l], lx + laneW * 0.5, judgeY + 8 + padH * 0.5);
+        ctx2d.fillText(LANE_KEYS[l], lx + laneW * 0.5, padY + padH * 0.5);
+
+        // 长按推进刻度：接收器底边一条纯色细条，长度随 holdProgress 增长
+        if (holdProgressByLane[l] > 0) {
+          ctx2d.fillStyle = LANE_COLORS[l].bright;
+          ctx2d.fillRect(padX + 6, padY + padH - 6, (padW - 12) * holdProgressByLane[l], 2.5);
+        }
       }
 
       // Draw notes (sustain tails first, then crisp note heads on top)
@@ -943,6 +967,9 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
         ctx2d.lineWidth = 2 * (1 - age * 0.5);
         drawRoundedRect(ctx2d, cx - w * 0.5, judgeY - h * 0.5, w, h, 8);
         ctx2d.stroke();
+        // 判定线上的同步短横：与涟漪同一生命周期，向两侧展开后淡出
+        ctx2d.fillStyle = b.color;
+        ctx2d.fillRect(cx - w * 0.5, judgeY - 1, w, 2);
         ctx2d.restore();
       }
 
@@ -956,7 +983,7 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
           const textY = judgeY - Math.min(185, viewH * 0.27);
 
           ctx2d.save();
-          ctx2d.translate(centerX, textY);
+          ctx2d.translate(centerX, textY - Math.min(6, ageMs / 90));
           ctx2d.scale(popScale, popScale);
           ctx2d.globalAlpha = Math.max(0, alpha);
           ctx2d.textAlign = 'center';
@@ -964,7 +991,8 @@ export const RhythmCanvas: React.FC<RhythmCanvasProps> = ({
 
           if (combo >= 2) {
             ctx2d.font = FONT_JUDGE_BIG;
-            ctx2d.fillStyle = '#f3f0e8';
+            // 整十连击的短暂里程碑提示（纯色，非渐变/发光）
+            ctx2d.fillStyle = combo >= 10 && combo % 10 === 0 ? '#e8a849' : '#f3f0e8';
             ctx2d.fillText(String(combo), 0, -44);
             ctx2d.font = FONT_JUDGE_SUB;
             ctx2d.fillStyle = 'rgba(243, 240, 232, 0.58)';

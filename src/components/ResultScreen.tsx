@@ -50,7 +50,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
   return (
     <div className="flex min-h-full w-full items-center justify-center px-4 py-8 md:py-12">
-      <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-[#181b22] p-6 backdrop-blur-md md:p-8">
+      <div className="micro-enter w-full max-w-2xl rounded-2xl border border-hairline bg-[#181b22] p-6 backdrop-blur-md md:p-8">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-6">
           <div className="min-w-0">
@@ -205,7 +205,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onApplySuggestedOffset(suggestedNextOffset)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e8a849] bg-[#252a35] px-2.5 py-1 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a]"
+                  className="micro-press micro-focus inline-flex items-center gap-1.5 rounded-md border border-[#e8a849] bg-[#252a35] px-2.5 py-1 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a]"
                 >
                   <SlidersHorizontal className="h-3 w-3" />
                   <span>
@@ -222,7 +222,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#e8a849] px-5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+            className="micro-press micro-focus inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#e8a849] px-5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>重新演奏（Space）</span>
@@ -230,7 +230,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <button
             type="button"
             onClick={onBackToLobby}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-hairline bg-[#20242d] px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-hairline hover:bg-[#282d38]"
+            className="micro-press micro-focus inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-hairline bg-[#20242d] px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-hairline hover:bg-[#282d38]"
           >
             <Music className="h-4 w-4 text-[#9e9a90]" />
             <span>返回选曲 / 换歌</span>

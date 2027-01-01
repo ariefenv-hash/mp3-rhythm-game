@@ -161,12 +161,12 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
+      className="micro-enter fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="calibration-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
+      <div className="micro-enter w-full max-w-lg rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="calibration-title" className="font-display text-lg font-semibold tracking-tight">
@@ -222,7 +222,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   key={delta}
                   type="button"
                   onClick={() => onChangeOffset(clampOffsetMs(offsetMs + delta))}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-hairline bg-[#1b1f27] px-2.5 font-mono text-xs tabular-nums text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                  className="micro-press micro-focus inline-flex h-8 items-center gap-1 rounded-md border border-hairline bg-[#1b1f27] px-2.5 font-mono text-xs tabular-nums text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
                 >
                   {delta < 0 ? <Minus className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
                   {Math.abs(delta)}
@@ -232,7 +232,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
             <button
               type="button"
               onClick={() => onChangeOffset(0)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
+              className="micro-press micro-focus inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-[#9e9a90] transition-colors hover:bg-[#252a35] hover:text-[#f3f0e8]"
             >
               <RotateCcw className="h-3 w-3" />
               <span>归零</span>
@@ -256,7 +256,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={startMetronome}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#e8a849] bg-[#252a35] px-3 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a] whitespace-nowrap"
+                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#e8a849] bg-[#252a35] px-3 text-xs font-medium text-[#e8a849] transition-colors hover:bg-[#2c303a] whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>开始测拍</span>
@@ -265,7 +265,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={stopMetronome}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-[#252a35] px-3 text-xs font-medium text-[#f3f0e8] transition-colors hover:bg-[#252a35] whitespace-nowrap"
+                className="micro-press micro-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-[#252a35] px-3 text-xs font-medium text-[#f3f0e8] transition-colors hover:bg-[#252a35] whitespace-nowrap"
               >
                 <Square className="h-3 w-3" />
                 <span>停止</span>
@@ -303,7 +303,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                 e.preventDefault();
                 handleTap();
               }}
-              className="mt-4 flex h-14 w-full items-center justify-center rounded-lg border border-[#e8a849] bg-[#252a35] text-sm font-semibold text-[#e8a849] transition-transform active:scale-[0.98]"
+              className="micro-press micro-focus mt-4 flex h-14 w-full items-center justify-center rounded-lg border border-[#e8a849] bg-[#252a35] text-sm font-semibold text-[#e8a849] transition-transform active:scale-[0.98]"
             >
               听声轻点这里（或按任意轨道键）
             </button>
@@ -323,7 +323,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   onChangeOffset(suggestedOffset);
                   setSuggestedOffset(null);
                 }}
-                className="rounded-md bg-[#e8a849] px-3 py-1.5 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+                className="micro-press micro-focus rounded-md bg-[#e8a849] px-3 py-1.5 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
               >
                 应用此数值
               </button>
@@ -335,7 +335,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[#e8a849] px-5 py-2.5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
+            className="micro-press micro-focus rounded-lg bg-[#e8a849] px-5 py-2.5 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849]"
           >
             完成
           </button>

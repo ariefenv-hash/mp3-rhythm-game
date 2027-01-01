@@ -28,12 +28,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
+      className="micro-enter fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
+      <div className="micro-enter w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-6 text-[#f3f0e8]">
         <div className="flex items-center justify-between gap-4">
           <h2 id="settings-title" className="font-display text-lg font-semibold tracking-tight">
             演奏设置
@@ -105,7 +105,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 onClose();
                 onOpenCalibration();
               }}
-              className="rounded-md border border-hairline bg-[#1e222b] px-3 py-1.5 text-xs font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+              className="micro-press micro-focus rounded-md border border-hairline bg-[#1e222b] px-3 py-1.5 text-xs font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
             >
               打开校准
             </button>
@@ -150,7 +150,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-2 py-2 text-xs text-[#9e9a90] transition-colors hover:text-[#d96b6b]"
+                className="micro-press micro-focus inline-flex items-center gap-2 py-2 text-xs text-[#9e9a90] transition-colors hover:text-[#d96b6b]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>清空当前浏览器本地最佳成绩</span>
