@@ -16,4 +16,17 @@ export {
   Eraser as Trash2,
   ImagePlus as Upload,
   Wifi as WifiOff,
+  // 第 r54 轮批量曲库 / 安卓标准排布新增：仍为官方图标集中已有 pathData 的语义近似映射，
+  // 不新增自制路径。Archive→文件夹、MonitorHeart→分析洞察、AlignLeft→排序、
+  // Inbox→队列、Volume2→曲库、ChevronDown→折叠、Home→大厅、RefreshCw→重新分析。
+  Archive as Folder,
+  MonitorHeart as Insights,
+  AlignLeft as Sort,
+  Inbox as Queue,
+  Volume2 as Library,
+  ChevronDown,
+  Home,
+  RefreshCw,
+  Search,
+  Sliders,
 } from './drop-in/icons';

@@ -1,0 +1,181 @@
+{
+  "at": "2027-01-01T09:11:21.976Z",
+  "base": "http://127.0.0.1:8931/mp3-rhythm-game/",
+  "total": 34,
+  "passed": 34,
+  "failed": 0,
+  "errors": [],
+  "failedRequests": [],
+  "checks": [
+    {
+      "name": "底部 Navigation Bar 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Navigation Bar 高 64dp",
+      "ok": true,
+      "detail": "64px"
+    },
+    {
+      "name": "Navigation Bar 四个目的地",
+      "ok": true,
+      "detail": "曲库/分析/校准/设置"
+    },
+    {
+      "name": "激活指示条 56×32dp",
+      "ok": true,
+      "detail": "56×32"
+    },
+    {
+      "name": "FAB 56dp",
+      "ok": true,
+      "detail": "56×56"
+    },
+    {
+      "name": "FAB 避开底部导航",
+      "ok": true,
+      "detail": "fab.bottom=820 nav.top=836"
+    },
+    {
+      "name": "顶部无图标与名称 App Bar（标签页已呈现）",
+      "ok": true,
+      "detail": "header=0"
+    },
+    {
+      "name": "标签页仍保留名称与图标",
+      "ok": true,
+      "detail": "MP3 自动节奏关卡"
+    },
+    {
+      "name": "曲库抽屉打开",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "抽屉宽 360dp",
+      "ok": true,
+      "detail": "360px"
+    },
+    {
+      "name": "搜索框 / 排序 5 项 / 导入动作",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文件夹输入带 webkitdirectory",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "多文件输入带 multiple",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "批量解析显示第 i/N 首与总进度",
+      "ok": true,
+      "detail": "正在本机批量解析音频\n\n第 1/3 首 · 晨光二号.wav\n\n6% · 第 1/3 首 · 读取本地音频文件\n\n总进度 2% · 已完成 0 · 跳过 0\n\n音乐不会离开你的设备"
+    },
+    {
+      "name": "批量导入完成后曲库 3 首",
+      "ok": true,
+      "detail": "rows=3"
+    },
+    {
+      "name": "完成后自动打开曲库",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "搜索过滤生效",
+      "ok": true,
+      "detail": "Blue-Track120 BPM · 0:09 · 1.67 键/秒"
+    },
+    {
+      "name": "排序切换生效（aria-pressed）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "点击曲库项即切换当前曲目",
+      "ok": true,
+      "detail": "晨光二号 → 夜航西飞"
+    },
+    {
+      "name": "选曲后自动收起抽屉",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "分析卡展开（aria-expanded）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "洞察含动态范围/起音密度/频段/三档",
+      "ok": true,
+      "detail": "曲目分析洞察\n动态范围 9.1 dB\nBPM 置信度\n88%\n起音密度\n1.86次/秒\n动态范围\n9.1dB\n能量起伏\n0.33\n静音占比\n0.0%\n节拍 / 小节\n15 / 4\n起音总数\n13\n标准密度\n1.57键/秒\n\n频段谱通量占比（低 → 高）\n\n31%\n24%\n25%\n21%\n难度\t音符\t键/秒\t长按占比\n舒缓\t11\t1.57\t0.0%\n标准\t11\t1.57\t0.0%\n疾奏\t15\t2.1"
+    },
+    {
+      "name": "频段平衡四段",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "三档谱面对比表 3 行",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文件夹导入后曲库 5 首",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "曲库移除生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "可切回内置《晨光练习曲》",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "校准入口可打开",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "刷新后曲库持久化恢复",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "390×844 零横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "768×1024 零横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "1440×900 零横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "零 pageerror / console error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "零请求失败（字体外链除外）",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

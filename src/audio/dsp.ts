@@ -3,6 +3,7 @@ import {
   type ChartNote,
   type Difficulty,
   type LaneIndex,
+  type TrackInsights,
   MAX_AUDIO_DURATION_SEC,
 } from '../types/game';
 
@@ -868,6 +869,71 @@ export interface AnalysisOptions {
   cooperativeYield?: boolean;
 }
 
+/** 由既有中间量派生可解释指标；不改任何分析主输出，供曲库批量对比与详情卡使用。 */
+function buildInsights(args: {
+  rmsEnv: Float32Array;
+  bandFlux: Float32Array[];
+  energyCurve: number[];
+  onsets: DetectedOnset[];
+  charts: Record<Difficulty, ChartNote[]>;
+  beatTimes: number[];
+  measureTimes: number[];
+  duration: number;
+}): TrackInsights {
+  const {rmsEnv, bandFlux, energyCurve, onsets, charts, beatTimes, measureTimes, duration} = args;
+  const n = Math.max(1, rmsEnv.length);
+  let sum = 0;
+  let peakRms = 0;
+  const sorted = Float32Array.from(rmsEnv);
+  sorted.sort();
+  for (let i = 0; i < n; i++) {
+    sum += rmsEnv[i];
+    if (rmsEnv[i] > peakRms) peakRms = rmsEnv[i];
+  }
+  const meanRms = sum / n;
+  const p10 = sorted[Math.min(n - 1, Math.floor(n * 0.1))];
+  const eps = 1e-6;
+  const dynamicRangeDb = 20 * Math.log10((peakRms + eps) / (p10 + eps));
+  const silThreshold = peakRms * 0.05;
+  let silent = 0;
+  for (let i = 0; i < n; i++) if (rmsEnv[i] < silThreshold) silent++;
+
+  const totals = bandFlux.map((b) => {
+    let s = 0;
+    for (let i = 0; i < b.length; i++) s += b[i];
+    return s;
+  });
+  const bandSum = totals.reduce((a, b) => a + b, 0);
+  const bandBalance = bandSum > 0 ? totals.map((t) => t / bandSum) : [0.25, 0.25, 0.25, 0.25];
+
+  const eN = Math.max(1, energyCurve.length);
+  const eMean = energyCurve.reduce((a, b) => a + b, 0) / eN;
+  const eVar = energyCurve.reduce((a, b) => a + (b - eMean) * (b - eMean), 0) / eN;
+  const loudnessVariation = eMean > eps ? Math.sqrt(eVar) / eMean : 0;
+
+  const noteDensity = {easy: 0, normal: 0, hard: 0} as Record<Difficulty, number>;
+  const holdRatio = {easy: 0, normal: 0, hard: 0} as Record<Difficulty, number>;
+  (['easy', 'normal', 'hard'] as Difficulty[]).forEach((d) => {
+    const notes = charts[d];
+    noteDensity[d] = duration > 0 ? notes.length / duration : 0;
+    holdRatio[d] = notes.length ? notes.filter((x) => x.duration > 0).length / notes.length : 0;
+  });
+
+  return {
+    dynamicRangeDb,
+    peakRms,
+    meanRms,
+    silenceRatio: silent / n,
+    onsetDensity: duration > 0 ? onsets.length / duration : 0,
+    bandBalance,
+    loudnessVariation,
+    noteDensity,
+    holdRatio,
+    beatCount: beatTimes.length,
+    measureCount: measureTimes.length,
+  };
+}
+
 /**
  * 纯 DSP 分析入口：接收声道数据（可在 Worker 内跑），输出 BPM、节拍、波形与三档谱面。
  * 算法与原先 analyzeAudioBuffer 逐值一致。
@@ -999,6 +1065,15 @@ export async function analyzeSamples(
     hard: buildChartForDifficulty('hard', onsets, beatTimes, energyCurve, duration, bpm),
   };
 
+  onProgress?.({stage: '生成曲目分析洞察', percent: 96});
+
+  // —— 第 r54 轮：分析能力增强 ——
+  // 只消费上面已经算好的中间量（rmsEnv / bandFlux / energyCurve / onsets / charts / beatTimes），
+  // 不改动 BPM、节拍、起音、谱面等任何既有输出，10 项指纹保持不变。
+  const insights = buildInsights({
+    rmsEnv, bandFlux, energyCurve, onsets, charts, beatTimes, measureTimes, duration,
+  });
+
   onProgress?.({stage: '解析完成', percent: 100});
 
   return {
@@ -1017,5 +1092,6 @@ export async function analyzeSamples(
     onsetCount: onsets.length,
     charts,
     coverUrl: options.coverUrl,
+    insights,
   };
 }

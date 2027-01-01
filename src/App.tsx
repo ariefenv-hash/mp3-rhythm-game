@@ -32,12 +32,29 @@ import {
   saveBestRecord,
   saveSettings,
 } from './lib/storage';
+import {
+  type LibraryEntry,
+  type LibrarySort,
+  loadActiveId,
+  loadLibrary,
+  putEntry,
+  removeEntry,
+  saveActiveId,
+  touchPlayed,
+} from './lib/library';
 import {type PlaySessionOutcome, RhythmCanvas} from './components/RhythmCanvas';
 import {WaveformPreview} from './components/WaveformPreview';
 import {CalibrationModal} from './components/CalibrationModal';
 import {SettingsDrawer} from './components/SettingsDrawer';
 import {ResultScreen} from './components/ResultScreen';
 import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallButton';
+import {
+  AndroidNavBar,
+  InsightsCard,
+  LibraryDrawer,
+  type NavDestination,
+  StartFab,
+} from './components/LibraryChrome';
 import {AospRippleSurface} from './drop-in/components/AospRippleSurface';
 import {ACCENT_HEX} from './theme/expressiveBridge';
 import {hexToRgbaWave} from './drop-in/aosp/dynamicColor';
@@ -45,6 +62,7 @@ import {hexToRgbaWave} from './drop-in/aosp/dynamicColor';
 const STUDIO_BACKDROP_URL = '/src/assets/images/stage_studio_backdrop_1798730932095.jpg';
 
 const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+const AUDIO_RE = /\.(mp3|wav|m4a|ogg|aac|flac|webm)$/i;
 
 function formatDuration(sec: number): string {
   const safe = Math.max(0, Math.floor(sec));
@@ -59,12 +77,50 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isAudioFile(file: File): boolean {
+  return file.type.startsWith('audio/') || AUDIO_RE.test(file.name);
+}
+
+/** 读取拖入的目录条目（webkitGetAsEntry），设备不支持时回退到普通多文件列表。 */
+async function readEntry(entry: any): Promise<File[]> {
+  if (entry.isFile) {
+    return new Promise<File[]>((resolve, reject) => entry.file((f: File) => resolve([f]), reject));
+  }
+  if (!entry.isDirectory) return [];
+  const reader = entry.createReader();
+  const out: File[] = [];
+  for (;;) {
+    const batch: any[] = await new Promise((resolve, reject) =>
+      reader.readEntries((entries: any[]) => resolve(entries), reject)
+    );
+    if (!batch.length) break;
+    for (const child of batch) out.push(...(await readEntry(child)));
+  }
+  return out;
+}
+
+interface BatchState {
+  total: number;
+  index: number;
+  currentTitle: string;
+  errors: string[];
+  newIds: string[];
+  quotaWarn: boolean;
+}
+
 export default function App() {
   const [phase, setPhase] = useState<GamePhase>('lobby');
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [track, setTrack] = useState<AnalyzedTrack | null>(null);
   const [builtInTrack, setBuiltInTrack] = useState<AnalyzedTrack | null>(null);
+  const [library, setLibrary] = useState<LibraryEntry[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(() => loadActiveId());
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryQuery, setLibraryQuery] = useState('');
+  const [librarySort, setLibrarySort] = useState<LibrarySort>('added');
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [batch, setBatch] = useState<BatchState | null>(null);
   const [analysisProgress, setAnalysisProgress] = useState<AnalysisProgress>({
     stage: '准备加载内置曲目《晨光练习曲》',
     percent: 0,
@@ -72,6 +128,9 @@ export default function App() {
   const [isInitializingBuiltIn, setIsInitializingBuiltIn] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [canPickFolder] = useState(
+    () => typeof (window as unknown as {showDirectoryPicker?: unknown}).showDirectoryPicker === 'function'
+  );
 
   const [sessionKey, setSessionKey] = useState(0);
   const [countdown, setCountdown] = useState(0);
@@ -94,10 +153,13 @@ export default function App() {
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
   const prevPhaseRef = useRef<GamePhase>('lobby');
+  /** 已解码/已分析的曲目内存缓存，切换时零解码开销 */
+  const tracksRef = useRef<Map<string, AnalyzedTrack>>(new Map());
+  const bootRef = useRef(false);
 
-  // Persist settings on change
   const updateSettings = useCallback((patch: Partial<GameSettings>) => {
     setSettings((prev) => {
       const next = {...prev, ...patch};
@@ -106,30 +168,81 @@ export default function App() {
     });
   }, []);
 
-  // Load built-in 《晨光练习曲》 immediately on mount so users can play with zero prep
+  /** 曲库条目 → 解码 Blob → 组装 AnalyzedTrack（分析结果无需重跑 DSP）。 */
+  const materialize = useCallback(async (entry: LibraryEntry): Promise<AnalyzedTrack> => {
+    const cached = tracksRef.current.get(entry.id);
+    if (cached) return cached;
+    const decodeCtx = getSharedDecodeContext();
+    const buf = await entry.file.arrayBuffer();
+    const audioBuffer = await decodeCtx.decodeAudioData(buf.slice(0));
+    const made: AnalyzedTrack = {...entry.meta, audioBuffer};
+    tracksRef.current.set(entry.id, made);
+    return made;
+  }, []);
+
+  const selectTrack = useCallback(
+    async (id: string) => {
+      const entry = library.find((e) => e.id === id);
+      if (!entry) return;
+      setErrorMsg(null);
+      try {
+        const made = await materialize(entry);
+        setTrack(made);
+        setActiveId(id);
+        saveActiveId(id);
+        setResult(null);
+        setLibraryOpen(false);
+        setPhase('lobby');
+      } catch {
+        setErrorMsg(`无法解码「${entry.meta.title}」，可能文件已损坏，请重新导入。`);
+      }
+    },
+    [library, materialize]
+  );
+
+  // 启动：内置曲目与本机曲库并行加载；曲库有上次选中项时直接恢复
   useEffect(() => {
+    if (bootRef.current) return;
+    bootRef.current = true;
     let cancelled = false;
     (async () => {
-      try {
-        const etude = await loadMorningEtudeTrack((p) => {
+      const [etude, entries] = await Promise.all([
+        loadMorningEtudeTrack((p) => {
           if (!cancelled) setAnalysisProgress(p);
-        });
-        if (!cancelled) {
-          setBuiltInTrack(etude);
+        }).catch((err) => {
+          if (!cancelled) setErrorMsg(err instanceof Error ? err.message : '初始化内置曲目失败');
+          return null;
+        }),
+        loadLibrary(),
+      ]);
+      if (cancelled) return;
+      if (etude) {
+        setBuiltInTrack(etude);
+        tracksRef.current.set(etude.id, etude);
+      }
+      setLibrary(entries);
+      setIsInitializingBuiltIn(false);
+      const wanted = loadActiveId();
+      if (wanted === MORNING_ETUDE_ID && etude) {
+        setTrack(etude);
+      } else {
+        const entry = entries.find((e) => e.id === wanted);
+        if (entry) {
+          try {
+            setTrack(await materialize(entry));
+          } catch {
+            if (etude) setTrack(etude);
+          }
+        } else if (etude) {
           setTrack(etude);
-          setIsInitializingBuiltIn(false);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(err instanceof Error ? err.message : '初始化内置曲目失败，请刷新重试。');
-          setIsInitializingBuiltIn(false);
+          setActiveId(etude.id);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [materialize]);
 
   const clearCountdownTimer = useCallback(() => {
     if (countdownTimerRef.current !== null) {
@@ -141,74 +254,160 @@ export default function App() {
 
   useEffect(() => () => clearCountdownTimer(), [clearCountdownTimer]);
 
-  // Decode & analyze imported local MP3/audio file completely on-device
-  const handleAudioFile = useCallback(
-    async (file: File) => {
+  /** 单首：校验 → 解码 → Worker DSP → 分析结果 + 内存缓存 */
+  const analyzeFile = useCallback(async (file: File): Promise<AnalyzedTrack> => {
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      throw new Error(`超过 100 MB 上限（${formatFileSize(file.size)}）`);
+    }
+    if (!isAudioFile(file)) throw new Error('不是支持的音频格式');
+    const arrayBuf = await file.arrayBuffer();
+    const decodeCtx = getSharedDecodeContext();
+    const decoded: AudioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+    if (decoded.duration > MAX_AUDIO_DURATION_SEC + 1) {
+      throw new Error(`时长 ${formatDuration(decoded.duration)} 超过 8 分钟`);
+    }
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, '').trim() || '未命名音频';
+    return analyzeAudioBuffer(decoded, {
+      id: buildTrackFingerprint(file),
+      title: cleanTitle,
+      subtitle: `本地音频 · ${formatFileSize(file.size)} · 未上传`,
+      isBuiltIn: false,
+      fileSizeBytes: file.size,
+      onProgress: setAnalysisProgress,
+    });
+  }, []);
+
+  /** 批量队列导入：逐首串行（共享 Worker 单通道），失败不中断，自动选中第一首新曲。 */
+  const handleAudioFiles = useCallback(
+    async (files: File[]) => {
+      const audio = files.filter(isAudioFile);
+      if (!audio.length) {
+        setErrorMsg('未发现可解析的音频文件（MP3 / WAV / M4A / OGG / AAC）。');
+        return;
+      }
       setErrorMsg(null);
-
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        setErrorMsg(`文件大小 ${(file.size / 1024 / 1024).toFixed(1)} MB，超过 100 MB 上限。`);
-        return;
-      }
-
-      const looksLikeAudio =
-        file.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|flac|webm)$/i.test(file.name);
-      if (!looksLikeAudio) {
-        setErrorMsg('请选择有效的 MP3 或常见音频文件（WAV / M4A / OGG / AAC）。');
-        return;
-      }
-
+      setLibraryOpen(false);
       prevPhaseRef.current = phase;
+      const state: BatchState = {
+        total: audio.length,
+        index: 0,
+        currentTitle: audio[0].name,
+        errors: [],
+        newIds: [],
+        quotaWarn: false,
+      };
+      setBatch(state);
       setPhase('analyzing');
       setAnalysisProgress({stage: '读取本地音频文件', percent: 6});
 
-      try {
-        const arrayBuf = await file.arrayBuffer();
-        setAnalysisProgress({stage: '解码音频波形', percent: 12});
-
-        const decodeCtx = getSharedDecodeContext();
-        const decoded: AudioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
-
-        if (decoded.duration > MAX_AUDIO_DURATION_SEC + 1) {
-          throw new Error(
-            `音频时长 ${formatDuration(decoded.duration)}，超过最长 8 分钟（8:00）限制。`
+      for (let i = 0; i < audio.length; i++) {
+        const file = audio[i];
+        setBatch((s) => (s ? {...s, index: i, currentTitle: file.name} : s));
+        setAnalysisProgress({stage: `第 ${i + 1}/${audio.length} 首 · 读取本地音频文件`, percent: 6});
+        try {
+          const analyzed = await analyzeFile(file);
+          const {audioBuffer: _buffer, ...meta} = analyzed;
+          void _buffer;
+          const entry: LibraryEntry = {
+            id: analyzed.id,
+            meta,
+            file,
+            addedAt: Date.now(),
+            lastPlayedAt: 0,
+          };
+          tracksRef.current.set(analyzed.id, analyzed);
+          setLibrary((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)]);
+          const persisted = await putEntry(entry);
+          if (!persisted && !state.quotaWarn) {
+            state.quotaWarn = true;
+            setBatch((s) => (s ? {...s, quotaWarn: true} : s));
+          }
+          state.newIds.push(analyzed.id);
+          if (i === 0) {
+            setTrack(analyzed);
+            setActiveId(analyzed.id);
+            saveActiveId(analyzed.id);
+          }
+        } catch (err) {
+          state.errors.push(
+            `${file.name}：${err instanceof Error ? err.message : '无法解码此音频'}`
           );
         }
+      }
 
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, '').trim() || '未命名音频';
-        const analyzed = await analyzeAudioBuffer(decoded, {
-          id: buildTrackFingerprint(file),
-          title: cleanTitle,
-          subtitle: `本地音频 · ${formatFileSize(file.size)} · 未上传`,
-          isBuiltIn: false,
-          fileSizeBytes: file.size,
-          onProgress: setAnalysisProgress,
-        });
-
-        setTrack(analyzed);
-        setResult(null);
-        setPhase('lobby');
-      } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : '无法解码此音频文件，请确认它是未损坏的 MP3 或常见音频格式。';
-        setErrorMsg(message);
-        setPhase(prevPhaseRef.current === 'analyzing' ? 'lobby' : 'lobby');
+      setResult(null);
+      setPhase('lobby');
+      setBatch(null);
+      if (state.newIds.length) {
+        setLibraryOpen(true);
+        setLibrarySort('added');
+      }
+      if (state.errors.length) {
+        setErrorMsg(
+          `${state.errors.length} 首未能导入：${state.errors.slice(0, 3).join('；')}${
+            state.errors.length > 3 ? ' …' : ''
+          }`
+        );
+      }
+      if (state.quotaWarn) {
+        setErrorMsg((prev) =>
+          [prev, '本机存储空间不足，部分曲目仅本次会话可用（分析结果保存在内存）。']
+            .filter(Boolean)
+            .join(' ')
+        );
       }
     },
-    [phase]
+    [phase, analyzeFile]
   );
 
-  const openFilePicker = () => {
-    fileInputRef.current?.click();
-  };
+  const openFilePicker = () => fileInputRef.current?.click();
+  const openFolderPicker = () => folderInputRef.current?.click();
 
   const onFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (file) void handleAudioFile(file);
+    if (files.length) void handleAudioFiles(files);
   };
+
+  /** File System Access API：设备允许时直接选择整个目录（Chromium 桌面）。 */
+  const pickFolderNative = useCallback(async () => {
+    const picker = (window as unknown as {
+      showDirectoryPicker?: () => Promise<{
+        values: () => AsyncIterable<{kind: string; getFile: () => Promise<File>}>;
+      }>;
+    }).showDirectoryPicker;
+    if (!picker) return;
+    try {
+      const dir = await picker();
+      const files: File[] = [];
+      for await (const handle of dir.values()) {
+        if (handle.kind === 'file') {
+          const f = await handle.getFile();
+          if (isAudioFile(f)) files.push(f);
+        }
+      }
+      if (files.length) await handleAudioFiles(files);
+      else setErrorMsg('所选文件夹内没有可解析的音频文件。');
+    } catch (err) {
+      // 用户取消：静默；其余错误如实提示
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setErrorMsg(err instanceof Error ? err.message : '无法读取所选文件夹');
+    }
+  }, [handleAudioFiles]);
+
+  const removeFromLibrary = useCallback(
+    (id: string) => {
+      void removeEntry(id);
+      tracksRef.current.delete(id);
+      setLibrary((prev) => prev.filter((e) => e.id !== id));
+      if (activeId === id && builtInTrack) {
+        setTrack(builtInTrack);
+        setActiveId(builtInTrack.id);
+        saveActiveId(builtInTrack.id);
+      }
+    },
+    [activeId, builtInTrack]
+  );
 
   const startPlay = useCallback(() => {
     if (!track || isInitializingBuiltIn) return;
@@ -226,7 +425,9 @@ export default function App() {
       counts: {perfect: 0, great: 0, good: 0, miss: 0},
     });
     setSessionKey((k) => k + 1);
+    setLibraryOpen(false);
     setPhase('playing');
+    if (!track.isBuiltIn) void touchPlayed(track.id);
   }, [track, isInitializingBuiltIn, clearCountdownTimer]);
 
   const pausePlay = useCallback(() => {
@@ -256,13 +457,35 @@ export default function App() {
     setPhase('lobby');
   }, [clearCountdownTimer]);
 
-  const switchToBuiltIn = () => {
+  const switchToBuiltIn = useCallback(() => {
     if (builtInTrack) {
       setTrack(builtInTrack);
+      setActiveId(builtInTrack.id);
+      saveActiveId(builtInTrack.id);
       setErrorMsg(null);
       setResult(null);
+      setLibraryOpen(false);
     }
-  };
+  }, [builtInTrack]);
+
+  const handleNav = useCallback((d: NavDestination) => {
+    if (d === 'library') setLibraryOpen((v) => !v);
+    else if (d === 'insights') {
+      setInsightsOpen(true);
+      document.getElementById('insights-anchor')?.scrollIntoView({block: 'center', behavior: 'smooth'});
+    } else if (d === 'calibration') setShowCalibration(true);
+    else setShowSettings(true);
+  }, []);
+
+  const activeNav: NavDestination | null = showCalibration
+    ? 'calibration'
+    : showSettings
+    ? 'settings'
+    : libraryOpen
+    ? 'library'
+    : insightsOpen
+    ? 'insights'
+    : null;
 
   const handleFinish = useCallback((outcome: PlaySessionOutcome) => {
     const {isNewBest, previousBestScore} = saveBestRecord(outcome.trackId, outcome.difficulty, {
@@ -285,7 +508,7 @@ export default function App() {
   // Global keyboard shortcuts: Esc pause/resume, Space start/restart
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showCalibration || showSettings) return;
+      if (showCalibration || showSettings || libraryOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -312,9 +535,9 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, showCalibration, showSettings, track, isInitializingBuiltIn, pausePlay, resumePlay, startPlay]);
+  }, [phase, showCalibration, showSettings, libraryOpen, track, isInitializingBuiltIn, pausePlay, resumePlay, startPlay]);
 
-  // Drag & drop MP3 anywhere on window during lobby
+  // Drag & drop：支持多文件与整个文件夹（webkitGetAsEntry 递归）
   useEffect(() => {
     if (phase !== 'lobby') return;
     let dragDepth = 0;
@@ -336,8 +559,18 @@ export default function App() {
       e.preventDefault();
       dragDepth = 0;
       setIsDragging(false);
-      const file = e.dataTransfer?.files?.[0];
-      if (file) void handleAudioFile(file);
+      const items = Array.from(e.dataTransfer?.items ?? []);
+      const entries = items
+        .map((it) => (it as unknown as {webkitGetAsEntry?: () => unknown}).webkitGetAsEntry?.())
+        .filter(Boolean);
+      if (entries.length) {
+        void Promise.all(entries.map((en) => readEntry(en))).then((groups) =>
+          handleAudioFiles(groups.flat())
+        );
+      } else {
+        const files = Array.from(e.dataTransfer?.files ?? []);
+        if (files.length) void handleAudioFiles(files);
+      }
     };
 
     window.addEventListener('dragenter', onDragEnter);
@@ -350,7 +583,12 @@ export default function App() {
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, [phase, handleAudioFile]);
+  }, [phase, handleAudioFiles]);
+
+  // webkitdirectory 属性不在 React 类型定义里，挂载后补 DOM 属性
+  useEffect(() => {
+    folderInputRef.current?.setAttribute('webkitdirectory', '');
+  }, []);
 
   const activeNotes = track ? track.charts[difficulty] : [];
   const holdCount = activeNotes.filter((n) => n.duration > 0).length;
@@ -361,13 +599,23 @@ export default function App() {
 
   return (
     <div className="relative min-h-dvh w-full bg-[#111317] text-[#f3f0e8]">
-      {/* Hidden file picker */}
+      {/* Hidden file pickers：多选 + 文件夹 */}
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept="audio/mpeg,audio/mp3,audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac"
         onChange={onFileInputChange}
         className="hidden"
+        data-testid="files-input"
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        onChange={onFileInputChange}
+        className="hidden"
+        data-testid="folder-input"
       />
 
       {/* Subtle architectural concert studio backdrop */}
@@ -389,77 +637,20 @@ export default function App() {
           <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed border-[#e8a849] bg-[#181b22] px-8 py-12 text-center">
             <Upload className="h-9 w-9 text-[#e8a849]" />
             <p className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
-              松开即可导入本地音频
+              松开即可导入音频或整个文件夹
             </p>
             <p className="mt-1.5 text-xs text-[#9e9a90]">
-              支持 100 MB 以内、最长 8 分钟 · 仅在本机浏览器解析
+              支持一次多首 · 100 MB / 8 分钟以内 · 仅在本机浏览器解析
             </p>
           </div>
         </div>
       )}
 
-      {/* ==================== LOBBY VIEW ==================== */}
+      {/* ==================== LOBBY VIEW（Android 标准结构：无 Top App Bar / Navigation bar / FAB / Drawer） ==================== */}
       {phase === 'lobby' && (
         <div className="relative z-10 flex min-h-dvh flex-col">
-          {/* Clean 3-zone Top Bar */}
-          <header className="pt-safe border-b border-hairline bg-[#111317]/75 backdrop-blur-md">
-            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
-              {/* Zone 1: Wordmark */}
-              <span className="font-display text-[15px] font-semibold tracking-tight text-[#f3f0e8] whitespace-nowrap shrink-0 sm:text-lg">
-                <span className="sm:hidden">节奏关卡</span>
-                <span className="hidden sm:inline">MP3 自动节奏关卡</span>
-              </span>
-
-              {/* Zone 2: Single-line navigation actions */}
-              <nav className="flex items-center gap-4 text-xs font-medium text-[#c9c4b9] sm:gap-6 sm:text-sm">
-                <button
-                  type="button"
-                  onClick={openFilePicker}
-                  className="micro-nav micro-press micro-focus py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
-                >
-                  <span className="sm:hidden">导入</span>
-                  <span className="hidden sm:inline">导入音频</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCalibration(true)}
-                  className="micro-nav micro-press micro-focus py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
-                >
-                  <span className="sm:hidden">校准</span>
-                  <span className="hidden sm:inline">音画校准</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSettings(true)}
-                  className="micro-nav micro-press micro-focus py-3 transition-colors hover:text-[#e8a849] whitespace-nowrap shrink-0"
-                >
-                  设置
-                </button>
-              </nav>
-
-              {/* Zone 3: Install action on supported devices */}
-              <div className="hidden items-center sm:flex shrink-0">
-                <PWAInstallButton />
-                <AospRippleSurface
-                  className="ml-3 rounded-lg bg-[#e8a849] shrink-0"
-                  color={hexToRgbaWave(ACCENT_HEX, 0.22)}
-                  maskRadius={8}
-                >
-                  <button
-                    type="button"
-                    onClick={startPlay}
-                    disabled={!track || isInitializingBuiltIn}
-                    className="micro-press micro-focus px-4 py-2 text-xs font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:opacity-40 whitespace-nowrap"
-                  >
-                    开始演奏
-                  </button>
-                </AospRippleSurface>
-              </div>
-            </div>
-          </header>
-
-          {/* Main 1440px Studio Workspace */}
-          <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          {/* 应用图标与名称已由浏览器标签页的 favicon + <title> 呈现，顶部不再重复 App Bar */}
+          <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pt-8">
             {errorMsg && (
               <div className="micro-enter mb-5 flex items-center justify-between gap-4 rounded-xl border border-[#d96b6b]/40 bg-[#d96b6b]/10 px-4 py-3 text-sm text-[#f0c7c7]">
                 <span>{errorMsg}</span>
@@ -474,225 +665,194 @@ export default function App() {
             )}
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_420px] lg:items-stretch xl:grid-cols-[minmax(0,1.18fr)_460px] xl:gap-8">
-              {/* Left Column: Track Deck & Controls */}
-              <section className="flex flex-col justify-between rounded-2xl border border-hairline bg-[#181b22] p-5 backdrop-blur-sm sm:p-7">
-                <div>
-                  {/* Hero Track Header */}
-                  <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                    <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-hairline bg-[#12151a] sm:h-28 sm:w-36">
-                      {track?.coverUrl ? (
-                        <img
-                          src={track.coverUrl}
-                          alt={track.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center bg-[#20242d] text-[#e8a849]">
-                          <AudioWaveform className="h-8 w-8" />
-                        </div>
+              {/* 当前曲目 Filled Card：12dp 圆角 / level0 无投影 */}
+              <section className="flex flex-col rounded-xl border border-hairline bg-[#181b22] p-5 sm:p-7">
+                {/* Hero Track Header */}
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                  <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl border border-hairline bg-[#12151a] sm:h-28 sm:w-36">
+                    {track?.coverUrl ? (
+                      <img
+                        src={track.coverUrl}
+                        alt={track.title}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-[#20242d] text-[#e8a849]">
+                        <AudioWaveform className="h-8 w-8" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9e9a90]">
+                      <span>{track?.isBuiltIn ? '内置示例' : '本地导入'}</span>
+                      {track && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{track.bpm} BPM</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{formatDuration(track.duration)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{track.onsetCount} 处起音</span>
+                        </>
                       )}
                     </div>
+                    <h1 className="mt-1.5 truncate font-display text-2xl font-semibold tracking-tight text-[#f3f0e8] sm:text-3xl">
+                      {track ? track.title : '晨光练习曲'}
+                    </h1>
+                    <p className="mt-1 text-xs text-[#9e9a90] sm:text-sm">
+                      {isInitializingBuiltIn
+                        ? `${analysisProgress.stage}（${analysisProgress.percent}%）`
+                        : track?.subtitle ?? '准备就绪'}
+                    </p>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9e9a90]">
-                        <span>{track?.isBuiltIn ? '内置示例' : '本地导入'}</span>
-                        {track && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">{track.bpm} BPM</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">
-                              {formatDuration(track.duration)}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">
-                              {track.onsetCount} 处起音
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <h1 className="mt-1.5 truncate font-display text-2xl font-semibold tracking-tight text-[#f3f0e8] sm:text-3xl">
-                        {track ? track.title : '晨光练习曲'}
-                      </h1>
-                      <p className="mt-1 text-xs text-[#9e9a90] sm:text-sm">
-                        {isInitializingBuiltIn
-                          ? `${analysisProgress.stage}（${analysisProgress.percent}%）`
-                          : track?.subtitle ?? '准备就绪'}
-                      </p>
-
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => setLibraryOpen(true)}
+                        className="micro-press micro-focus py-1.5 text-xs font-medium text-[#e8a849]"
+                        data-testid="open-library"
+                      >
+                        曲库切换{library.length > 0 ? `（${library.length} 首）` : ''} ›
+                      </button>
                       {track && !track.isBuiltIn && builtInTrack && (
                         <button
                           type="button"
                           onClick={switchToBuiltIn}
-                          className="micro-press micro-focus mt-1 py-2 text-xs font-medium text-[#e8a849] transition-colors hover:text-[#e8a849]"
+                          className="micro-press micro-focus py-1.5 text-xs font-medium text-[#9e9a90] hover:text-[#e8a849]"
                         >
                           切换回内置《晨光练习曲》
                         </button>
                       )}
                     </div>
                   </div>
-
-                  {/* Waveform Energy Overview */}
-                  <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] px-4 py-3.5">
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#9e9a90]">
-                      <span>音频波形与动态包络</span>
-                      <span className="font-mono tabular-nums">
-                        {track ? `校准偏移 ${settings.offsetMs > 0 ? `+${settings.offsetMs}` : settings.offsetMs} ms` : '等待解析'}
-                      </span>
-                    </div>
-                    {track ? (
-                      <WaveformPreview waveform={track.waveform} progress={0} height={48} />
-                    ) : (
-                      <div className="flex h-12 items-center gap-2 text-xs text-[#9e9a90]">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#e8a849]" />
-                        <span>正在本机渲染并分析音频…</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Difficulty Segmented Control */}
-                  <div className="mt-6">
-                    <div className="flex items-center justify-between text-xs text-[#9e9a90]">
-                      <span>谱面密度</span>
-                      <span className="font-mono tabular-nums text-[#c9c4b9]">
-                        {track ? `${activeNotes.length} 音符 · ${holdCount} 长按` : '—'}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-[#12151a] p-1.5">
-                      {DIFFICULTIES.map((d) => {
-                        const active = difficulty === d;
-                        const count = track ? track.charts[d].length : 0;
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setDifficulty(d)}
-                            className={`micro-press micro-focus flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-2 text-center transition-colors ${
-                              active
-                                ? 'bg-[#252a35] text-[#e8a849]'
-                                : 'text-[#9e9a90] hover:text-[#f3f0e8]'
-                            }`}
-                          >
-                            <span className="text-sm font-semibold whitespace-nowrap">
-                              {DIFFICULTY_META[d].label}
-                            </span>
-                            <span className="mt-0.5 font-mono text-[11px] tabular-nums opacity-75">
-                              {track ? `${count} 键` : '—'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="mt-2 text-xs text-[#9e9a90]">
-                      {DIFFICULTY_META[difficulty].description}
-                    </p>
-                  </div>
-
-                  {/* Local Best Record Line */}
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs">
-                    <span className="text-[#9e9a90]">当前难度本地最佳</span>
-                    {bestRecord ? (
-                      <div className="flex items-center gap-2 font-mono tabular-nums text-[#f3f0e8]">
-                        <span className="font-semibold text-[#e8a849]">{bestRecord.rank}</span>
-                        <span aria-hidden="true" className="text-white/20">·</span>
-                        <span>{bestRecord.score.toLocaleString()}</span>
-                        <span aria-hidden="true" className="text-white/20">·</span>
-                        <span>{bestRecord.accuracy.toFixed(1)}%</span>
-                        {bestRecord.medianAbsErrorMs !== null && (
-                          <>
-                            <span aria-hidden="true" className="text-white/20">·</span>
-                            <span className="text-[#9e9a90]">
-                              误差 {bestRecord.medianAbsErrorMs.toFixed(1)}ms
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-[#9e9a90]">尚无演奏记录</span>
-                    )}
-                  </div>
                 </div>
 
-                {/* Primary Actions & Key Legend */}
-                <div className="mt-7">
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <AospRippleSurface
-                      className="h-12 flex-1 rounded-xl bg-[#e8a849]"
-                      color={hexToRgbaWave(ACCENT_HEX, 0.22)}
-                      maskRadius={12}
-                    >
-                    <button
-                      type="button"
-                      onClick={startPlay}
-                      disabled={!track || isInitializingBuiltIn}
-                      className="micro-press micro-focus inline-flex h-12 w-full items-center justify-center gap-2.5 px-6 text-sm font-semibold text-[#111317] transition-colors hover:bg-[#e8a849] disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      {isInitializingBuiltIn ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Play className="h-4 w-4 fill-current" />
-                      )}
-                      <span>
-                        {isInitializingBuiltIn ? '正在准备曲目…' : '开始演奏'}
-                      </span>
-                    </button>
-                    </AospRippleSurface>
+                {/* Waveform Energy Overview */}
+                <div className="mt-6 rounded-xl border border-hairline bg-[#12151a] px-4 py-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#9e9a90]">
+                    <span>音频波形与动态包络</span>
+                    <span className="font-mono tabular-nums">
+                      {track ? `校准偏移 ${settings.offsetMs > 0 ? `+${settings.offsetMs}` : settings.offsetMs} ms` : '等待解析'}
+                    </span>
+                  </div>
+                  {track ? (
+                    <WaveformPreview waveform={track.waveform} progress={0} height={48} />
+                  ) : (
+                    <div className="flex h-12 items-center gap-2 text-xs text-[#9e9a90]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#e8a849]" />
+                      <span>正在本机渲染并分析音频…</span>
+                    </div>
+                  )}
+                </div>
 
-                    <AospRippleSurface
-                      className="h-12 rounded-xl border border-hairline bg-[#20242d] sm:shrink-0"
-                      color={hexToRgbaWave(ACCENT_HEX, 0.22)}
-                      maskRadius={12}
-                    >
+                {/* Difficulty Segmented Button：连接描边三档 */}
+                <div className="mt-6">
+                  <div className="flex items-center justify-between text-xs text-[#9e9a90]">
+                    <span>谱面密度</span>
+                    <span className="font-mono tabular-nums text-[#c9c4b9]">
+                      {track ? `${activeNotes.length} 音符 · ${holdCount} 长按` : '—'}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-[#12151a] p-1.5">
+                    {DIFFICULTIES.map((d) => {
+                      const active = difficulty === d;
+                      const count = track ? track.charts[d].length : 0;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDifficulty(d)}
+                          className={`micro-press micro-focus flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-2 text-center transition-colors ${
+                            active
+                              ? 'bg-[#252a35] text-[#e8a849]'
+                              : 'text-[#9e9a90] hover:text-[#f3f0e8]'
+                          }`}
+                        >
+                          <span className="text-sm font-semibold whitespace-nowrap">
+                            {DIFFICULTY_META[d].label}
+                          </span>
+                          <span className="mt-0.5 font-mono text-[11px] tabular-nums opacity-75">
+                            {track ? `${count} 键` : '—'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-xs text-[#9e9a90]">
+                    {DIFFICULTY_META[difficulty].description}
+                  </p>
+                </div>
+
+                {/* Local Best Record Line */}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs">
+                  <span className="text-[#9e9a90]">当前难度本地最佳</span>
+                  {bestRecord ? (
+                    <div className="flex items-center gap-2 font-mono tabular-nums text-[#f3f0e8]">
+                      <span className="font-semibold text-[#e8a849]">{bestRecord.rank}</span>
+                      <span aria-hidden="true" className="text-white/20">·</span>
+                      <span>{bestRecord.score.toLocaleString()}</span>
+                      <span aria-hidden="true" className="text-white/20">·</span>
+                      <span>{bestRecord.accuracy.toFixed(1)}%</span>
+                      {bestRecord.medianAbsErrorMs !== null && (
+                        <>
+                          <span aria-hidden="true" className="text-white/20">·</span>
+                          <span className="text-[#9e9a90]">
+                            误差 {bestRecord.medianAbsErrorMs.toFixed(1)}ms
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[#9e9a90]">尚无演奏记录</span>
+                  )}
+                </div>
+
+                {/* 分析洞察（底栏「分析」目的地的落点） */}
+                <div id="insights-anchor">
+                  {track && (
+                    <InsightsCard
+                      track={track}
+                      difficulty={difficulty}
+                      open={insightsOpen}
+                      onToggle={() => setInsightsOpen((v) => !v)}
+                    />
+                  )}
+                </div>
+
+                {/* 导入动作（涟漪包裹，沿用实验田 A17 RippleShader） */}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+                  <AospRippleSurface
+                    className="rounded-xl border border-hairline bg-[#20242d]"
+                    color={hexToRgbaWave(ACCENT_HEX, 0.22)}
+                    maskRadius={12}
+                  >
                     <button
                       type="button"
                       onClick={openFilePicker}
-                      className="micro-press micro-focus inline-flex h-12 items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] transition-colors hover:border-[#e8a849] hover:text-[#e8a849]"
+                      className="micro-press micro-focus inline-flex h-11 items-center justify-center gap-2 px-5 text-sm font-medium text-[#f3f0e8] hover:text-[#e8a849]"
                     >
                       <Upload className="h-4 w-4 text-[#e8a849]" />
-                      <span>导入 MP3</span>
+                      <span>导入音频（可多选）</span>
                     </button>
-                    </AospRippleSurface>
-                  </div>
-
-                  {/* Mobile Install Prompt */}
-                  <div className="mt-3 flex sm:hidden">
-                    <PWAInstallButton className="w-full justify-center py-2.5" />
-                  </div>
-
-                  {/* Unboxed clean usage guide */}
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 text-[11px] leading-relaxed text-[#9e9a90]">
-                    <span>
-                      轨道键位：<strong className="font-mono text-[#d6d2c8]">{LANE_KEYS.join(' · ')}</strong>（手机直接触控四轨）
-                    </span>
-                    <span>Esc 暂停 / 继续 · Space 开始 / 重开</span>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#9e9a90]/85">
-                    <span>支持 100 MB 以内、最长 8 分钟音频 · 仅在本机解析，绝不上传</span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setShowCalibration(true)}
-                        className="micro-nav micro-press micro-focus inline-flex items-center gap-1 py-2 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
-                      >
-                        <SlidersHorizontal className="h-3 w-3" />
-                        <span>校准</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowSettings(true)}
-                        className="micro-nav micro-press micro-focus inline-flex items-center gap-1 py-2 text-[#c9c4b9] transition-colors hover:text-[#e8a849]"
-                      >
-                        <Settings className="h-3 w-3" />
-                        <span>速度 {settings.scrollSpeed.toFixed(1)}x</span>
-                      </button>
-                    </div>
-                  </div>
+                  </AospRippleSurface>
+                  <span className="text-[11px] leading-relaxed text-[#9e9a90]">
+                    轨道键位：<strong className="font-mono text-[#d6d2c8]">{LANE_KEYS.join(' · ')}</strong>（手机直接触控四轨）
+                    <br />
+                    Esc 暂停 / 继续 · Space 开始 / 重开 · 仅在本机解析，绝不上传
+                  </span>
+                </div>
+                <div className="mt-3 flex sm:hidden">
+                  <PWAInstallButton className="w-full justify-center py-2.5" />
+                </div>
+                <div className="mt-3 hidden items-center sm:flex">
+                  <PWAInstallButton />
                 </div>
               </section>
 
-              {/* Right Column: Live 4-Lane Preview Highway (Desktop) */}
-              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-2xl border border-hairline bg-[#14171c]/90 lg:flex">
+              {/* 桌面右侧：谱面实时预览（M3 双栏 / 宽屏布局） */}
+              <aside className="relative hidden min-h-[520px] flex-col overflow-hidden rounded-xl border border-hairline bg-[#14171c]/90 lg:flex">
                 <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 text-xs">
                   <span className="font-medium text-[#d6d2c8]">谱面实时预览</span>
                   <span className="font-mono tabular-nums text-[#9e9a90]">
@@ -718,18 +878,42 @@ export default function App() {
               </aside>
             </div>
           </main>
+
+          <AndroidNavBar active={activeNav} onSelect={handleNav} />
+          <StartFab onClick={startPlay} disabled={!track || isInitializingBuiltIn} />
+          <LibraryDrawer
+            open={libraryOpen}
+            onClose={() => setLibraryOpen(false)}
+            entries={library}
+            activeId={activeId}
+            builtIn={builtInTrack}
+            onSelect={(id) => void selectTrack(id)}
+            onSelectBuiltIn={switchToBuiltIn}
+            onRemove={removeFromLibrary}
+            query={libraryQuery}
+            onQuery={setLibraryQuery}
+            sort={librarySort}
+            onSort={setLibrarySort}
+            onFiles={openFilePicker}
+            onFolder={openFolderPicker}
+            onPickFolder={pickFolderNative}
+            canPickFolder={canPickFolder}
+            busy={Boolean(batch)}
+          />
         </div>
       )}
 
-      {/* ==================== ANALYZING VIEW ==================== */}
+      {/* ==================== ANALYZING VIEW（批量队列进度） ==================== */}
       {phase === 'analyzing' && (
         <div className="relative z-20 flex min-h-dvh items-center justify-center px-6">
           <div className="micro-enter w-full max-w-md rounded-2xl border border-hairline bg-[#181b22] p-7 text-center backdrop-blur-md">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#e8a849]" />
             <h2 className="mt-4 font-display text-lg font-semibold text-[#f3f0e8]">
-              正在本机解析音频
+              正在本机批量解析音频
             </h2>
-            <p className="mt-1.5 text-xs text-[#9e9a90]">{analysisProgress.stage}</p>
+            <p className="mt-1.5 truncate text-xs text-[#9e9a90]">
+              {batch ? `第 ${batch.index + 1}/${batch.total} 首 · ${batch.currentTitle}` : analysisProgress.stage}
+            </p>
             <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
               <div
                 className="h-full rounded-full bg-[#e8a849] transition-all duration-150"
@@ -737,8 +921,24 @@ export default function App() {
               />
             </div>
             <p className="micro-num mt-2 font-mono text-xs tabular-nums text-[#9e9a90]">
-              {analysisProgress.percent}% · 音乐不会离开你的设备
+              {analysisProgress.percent}% · {analysisProgress.stage}
             </p>
+            {batch && batch.total > 1 && (
+              <>
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#252a35]">
+                  <div
+                    className="h-full rounded-full bg-[#5da9b4] transition-all duration-200"
+                    style={{
+                      width: `${Math.min(100, ((batch.index + analysisProgress.percent / 100) / batch.total) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <p className="mt-2 font-mono text-[11px] tabular-nums text-[#9e9a90]">
+                  总进度 {Math.min(100, Math.round(((batch.index + analysisProgress.percent / 100) / batch.total) * 100))}% · 已完成 {batch.newIds.length} · 跳过 {batch.errors.length}
+                </p>
+              </>
+            )}
+            <p className="mt-3 text-[11px] text-[#9e9a90]">音乐不会离开你的设备</p>
           </div>
         </div>
       )}

@@ -21,6 +21,28 @@ export interface ChartNote {
   strength: number;
 }
 
+/** 第 r54 轮分析能力增强：由既有中间量派生的可解释指标，不改变任何既有取值。 */
+export interface TrackInsights {
+  /** 峰值 RMS 与 10% 分位 RMS 的 dB 差，反映动态范围 */
+  dynamicRangeDb: number;
+  peakRms: number;
+  meanRms: number;
+  /** RMS 低于峰值 5% 的帧占比 */
+  silenceRatio: number;
+  /** 每秒检测到的起音数 */
+  onsetDensity: number;
+  /** 低 / 中低 / 中高 / 高频段谱通量占比（和为 1） */
+  bandBalance: number[];
+  /** 能量包络的离差系数（标准差 / 均值） */
+  loudnessVariation: number;
+  /** 三档每秒音符数 */
+  noteDensity: Record<Difficulty, number>;
+  /** 三档长按音符占比 */
+  holdRatio: Record<Difficulty, number>;
+  beatCount: number;
+  measureCount: number;
+}
+
 export interface AnalyzedTrack {
   id: string;
   title: string;
@@ -38,6 +60,7 @@ export interface AnalyzedTrack {
   charts: Record<Difficulty, ChartNote[]>;
   audioBuffer: AudioBuffer;
   coverUrl?: string;
+  insights?: TrackInsights;
 }
 
 export interface GameSettings {

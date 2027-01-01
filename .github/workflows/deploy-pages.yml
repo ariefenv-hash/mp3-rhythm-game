@@ -22,6 +22,25 @@ jobs:
         run: npm run lint
       - name: Drop-in self check
         run: node src/drop-in/verify.mjs
+      - name: Static audit (r54)
+        run: |
+          node - <<'JS'
+          const fs=require('fs');
+          const app=fs.readFileSync('src/App.tsx','utf8');
+          const dsp=fs.readFileSync('src/audio/dsp.ts','utf8');
+          const lib=fs.readFileSync('src/lib/library.ts','utf8');
+          const chrome=fs.readFileSync('src/components/LibraryChrome.tsx','utf8');
+          const asserts=[
+            ['多选导入', app.includes('multiple') && app.includes('webkitdirectory')],
+            ['目录递归', app.includes('readEntry') && app.includes('showDirectoryPicker')],
+            ['IndexedDB 曲库', lib.includes('rhythm_library_v2') && lib.includes('putEntry')],
+            ['分析洞察派生', dsp.includes('buildInsights') && dsp.includes('insights,')],
+            ['无 Top App Bar', !app.includes('Zone 1: Wordmark') && !app.includes('MP3 自动节奏关卡</span>')],
+            ['64dp 导航栏', chrome.includes('64px + env') || chrome.includes("height: 'calc(64px")],
+            ['360dp 抽屉', chrome.includes('sm:w-[360px]')],
+          ];
+          for(const [n,ok] of asserts){ if(!ok){ console.error('FAIL '+n); process.exit(1); } console.log('OK '+n); }
+          JS
       - name: Build
         run: |
           set +e

@@ -180,3 +180,40 @@ CI 的 `Build` 步骤现在在失败时把日志尾部回显为 annotation，便
 transform 变化、hover 下划线、Tab 焦点环、弹窗动画名/时长、减弱动效降级、
 画布 fillRect 探针确认压实段与小刻度、键帽 y 位移恰好 2px、震动调用、零 pageerror）。
 A/B 交替实测确认微交互对首屏与导入耗时的影响落在环境噪声范围内，无系统性回退。
+
+## 第 r54 轮：批量曲库、分析增强与安卓标准重排
+
+### 1. 导入乐曲的功能性增强（含文件夹一次性导入）
+
+- **多文件选择**：`<input type="file" multiple>` 一次选多首；曲库抽屉内「多首音频」按钮直连。
+- **整个文件夹**：`<input webkitdirectory>`（挂载后补 DOM 属性，React 类型无此字段）一次导入目录内全部音频；拖放走 `DataTransferItem.webkitGetAsEntry()` 递归读取目录条目，支持直接把文件夹拖进窗口。
+- **系统目录选择器**：设备支持 File System Access API 时（桌面 Chromium 的 `showDirectoryPicker`），抽屉多出「系统目录选择」按钮，遍历 `dir.values()` 取文件；不支持时自动隐藏，不假装有能力。
+- **批量队列解析**：逐首串行（共享单个分析 Worker，避免并发 postMessage 冲突），失败的单首记录原因不中断，进度显示「第 i/N 首 + 当前阶段 + 总体进度 + 已完成/跳过数」；完成后自动选中第一首新曲并打开曲库。
+- **曲库持久化**：IndexedDB `rhythm_library_v2` 存「原始文件 Blob + 可序列化分析结果」，不存 AudioBuffer；重开秒开，选中时仅走 `decodeAudioData`（11–43ms）还原播放缓冲，不重跑 DSP。配额不足时曲目仅本次会话可用并如实提示。
+
+### 2. 多首切换与选择
+
+- M3 Navigation drawer（桌面 360dp standard / 手机 modal bottom sheet，scrim 32%）承载曲库：56dp 项高、inset 12dp、secondaryContainer 胶囊选中态、24dp 图标位。
+- 搜索（曲名/来源）、5 档排序（最近演奏 / 最近导入 / 曲名 / BPM / 时长）、逐首移除、切回内置《晨光练习曲》；列表项直接副标题展示 BPM / 时长 / 标准谱面键密度。
+- 上次选中的曲目由 localStorage 记录，刷新自动恢复。
+
+### 3. 分析能力增强（不改任何既有输出）
+
+在 `dsp.ts` 末尾由既有中间量派生 `TrackInsights`：动态范围 dB、峰值/均值 RMS、静音占比、起音密度、四频段谱通量占比、能量离差系数、三档每秒音符数与长按占比、节拍/小节数。BPM、置信度、节拍、起音、波形、三档谱面等 10 项指纹逐值不变。UI 的「曲目分析洞察」卡（M3 Filled Card + 折叠）展示指标网格、频段平衡条与三档对比表，底栏「分析」目的地可直达。
+
+### 4. 按普通 Android 应用构建标准重排 UI
+
+几何取值来自 `src/drop-in/components/M3StructuralComponentsGallery.tsx` 组件头注释所引 MDC-Android 1.14.0 tokens（✓ token 核实 / ◇ 规范值）：
+
+| 结构 | 真值 | 落地 |
+|---|---|---|
+| Navigation bar | `m3_comp_nav_bar_container_height=64dp` ✓ · 指示条 56×32dp ✓ · labelMedium ✓ | 底部四目的地：曲库 / 分析 / 校准 / 设置 |
+| FAB | 56dp primary container ✓ | 右下「开始演奏」，bottom 避开 64dp 导航栏 |
+| Navigation drawer | 宽 360dp ✓ · inset 12dp ✓ · 图标 24dp ✓ · scrim 32% ◇ | 曲库抽屉，手机为 modal bottom sheet |
+| Filled Card | `shapeAppearanceCornerMedium=12dp` ✓ · level0 ✓ | 当前曲目卡、波形区、洞察区 |
+
+**顶部带图标与名称的 App Bar 完全省略**：应用图标与名称已由浏览器标签页的 favicon + `<title>` 呈现，去掉后可把垂直空间还给内容区。游戏进行中仍是沉浸式 HUD（无 App Bar），暂停/结果页沿用原有弹层。配色维持本仓既有琥珀深色扁平主题，不与 M3 色角色强行混排。
+
+### 5. 验收
+
+`npm run lint`（tsc）、`node src/drop-in/verify.mjs`（随包自检）、`npm run build` 与真 Chrome + Playwright `node scripts/verify-browser.mjs`；证据 `docs/verify-r54.json`。验证脚本自行生成 5 段本机 WAV（不发网络请求），覆盖多文件/文件夹批量导入、曲库搜索排序切换删除、刷新恢复、洞察卡、安卓结构尺寸与三档视口零溢出。
