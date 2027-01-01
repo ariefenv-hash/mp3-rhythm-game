@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与 Web 侧 --c-stage / --c-accent 同值：PWA 与 APK 共用一套取色 -->
+    <!-- 与 Web 侧 c-stage / c-accent 变量同值，PWA 与 APK 共用一套取色 -->
     <color name="colorPrimary">#111317</color>
     <color name="colorPrimaryDark">#111317</color>
     <color name="colorAccent">#e8a849</color>

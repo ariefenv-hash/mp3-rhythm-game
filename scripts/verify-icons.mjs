@@ -67,6 +67,13 @@ const walk = (d) => { for (const e of fs.readdirSync(d, {withFileTypes: true})) 
 walk(R);
 ck('APK 资源零 splash 残留', !resFiles.some((f) => f.includes('splash')));
 ck('APK 资源零模板矢量前景残留', !resFiles.some((f) => f.endsWith('drawable-v24/ic_launcher_foreground.xml')));
+// Android XML 注释不允许出现 "--"（AAPT mergeDebugResources 会硬失败），防复发
+const xmlComments = [];
+for (const f of resFiles.filter((p) => p.endsWith('.xml'))) {
+  const s = read(f);
+  for (const c of s.matchAll(/<!--([\s\S]*?)-->/g)) if (c[1].includes('--')) xmlComments.push(f);
+}
+ck('资源 XML 注释无非法 --', xmlComments.length === 0, xmlComments.join(', '));
 
 const failed = checks.filter((c) => !c.ok).length;
 console.log(`图标自检 ${checks.length - failed}/${checks.length} ${failed ? 'FAILED' : 'PASSED'}`);
